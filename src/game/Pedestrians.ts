@@ -28,6 +28,7 @@ export interface Ped {
   aggressive: boolean;
   attackCd: number;
   cop?: boolean;
+  hitTimer?: number;
 }
 
 const MODELS: CharacterModel[] = ['m_casual', 'm_casual2', 'm_beach', 'm_suit', 'm_worker', 'm_punk', 'f_casual', 'f_formal', 'f_suit', 'f_worker', 'f_punk'];
@@ -160,6 +161,7 @@ export class Pedestrians implements GameSystem {
       p.char.lodSkip = cd > 80 ? 3 : cd > 40 ? 1 : 0;
       p.char.root.visible = cd < 170;
       p.attackCd = Math.max(0, p.attackCd - dt);
+      if (p.hitTimer !== undefined && p.hitTimer > 0) { p.hitTimer -= dt; if (p.hitTimer <= 0 && p.mood === 'fight' && p.pos.distanceTo(player.position) < 1.8) player.hurt(7, p.pos); }
       // véhicule du joueur : esquive ou collision
       if (pv && p.mood !== 'dead') {
         const vp = pv.root.position;
@@ -238,7 +240,7 @@ export class Pedestrians implements GameSystem {
             if (p.attackCd <= 0) {
               p.attackCd = 1.1 + Math.random() * 0.6;
               p.char.play(Math.random() < 0.5 ? 'Punch_Jab' : 'Punch_Cross', { speed: 1.2 });
-              setTimeout(() => { if (p.mood === 'fight' && p.pos.distanceTo(player.position) < 1.6) player.hurt(7, p.pos); }, 260);
+              p.hitTimer = 0.26;
             }
           }
           break;
@@ -306,7 +308,7 @@ export class Pedestrians implements GameSystem {
     let best: Ped | null = null, bd = max;
     for (const p of this.peds) {
       if (filter && !filter(p)) continue;
-      const d = p.pos.distanceTo(pos);
+      const d = Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) + Math.max(0, Math.abs(p.pos.y - pos.y) - 2);
       if (d < bd) { bd = d; best = p; }
     }
     return best;

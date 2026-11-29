@@ -1,0 +1,87 @@
+# GTM — Grand Theft Marseille
+
+> *Une ville. Mille histoires. Ta destinée.*
+
+Jeu d'action-aventure en monde ouvert, jouable dans le navigateur, qui reconstruit **la vraie Marseille à l'échelle 1:1** à partir des données publiques de l'IGN (bâtiments, hauteurs, routes, sens de circulation, relief) et des horaires officiels du réseau RTM (GTFS).
+
+Cette version est la **phase 1 — « GTM : Vieux-Port »** : une zone de 10 km² autour du Vieux-Port, du Panier, de la Canebière, de Noailles, de la Joliette et de Notre-Dame de la Garde.
+
+![Vue de contrôle des données de la phase 1](docs/preview_phase1.png)
+
+## Lancer le jeu
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # production dans dist/
+npm test             # 22 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
+```
+
+Aucun compte, aucune API payante : toutes les données sont préparées à l'avance et livrées avec le jeu (`public/data/`).
+
+Paramètres d'URL utiles : `?auto=libre` ou `?auto=histoire` (démarrage direct), `?q=faible|moyen|eleve|ultra` (qualité), `?h=18` (heure de départ).
+
+## Ce qui est réellement jouable
+
+Voir **[docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)** pour la liste vérifiée, et ce qui n'existe pas encore. En résumé :
+
+- Marseille réelle : 34 261 bâtiments IGN avec hauteurs réelles, 3 837 tronçons de route avec sens uniques et noms de rues, relief RGE ALTI au pas de 2 m, mer et quais.
+- Personnage animé (marche, course, sprint, saut, escalade d'obstacles, accroupi, nage, coups, esquive, parade, conduite), IK des jambes sur le relief.
+- Véhicules à suspensions (Rapier) : accélération, freinage, marche arrière, frein à main, phares, clignotants, klaxon, dégâts avec déformation, recharge aux 150 bornes réelles.
+- Circulation sur le graphe IGN (sens uniques, feux), piétons avec réactions et dialogues, police à 5 niveaux.
+- Bus, trams, ferry-boat circulant aux horaires GTFS réels, montée à bord ; métro M1/M2 utilisable.
+- GPS (voiture / piéton) sur le vrai graphe, minicarte, carte plein écran avec noms de rues.
+- Téléphone (12 applications fonctionnelles), économie (espèces, banque), 3 missions de l'histoire « La Cité Phocéenne », 3 emplois, carnet photo, appartement (sauvegarde, tenues, repas).
+- Cycle jour/nuit astronomique, 7 météos (soleil, nuages, pluie, orage, brouillard, mistral, canicule), audio et radios entièrement synthétisés.
+
+## Commandes
+
+| Clavier / souris | Action |
+| --- | --- |
+| Z Q S D (ou W A S D, flèches) | Se déplacer / conduire |
+| Souris | Caméra |
+| Maj | Sprint |
+| Espace | Saut, escalade · frein à main en véhicule |
+| F | Monter / descendre d'un véhicule |
+| E | Interagir (parler, bus, métro, portes, bornes) |
+| Clic gauche / droit | Frapper ou tirer / parer ou viser |
+| Alt | Esquive |
+| V | Vue 1re / 3e personne (habitacle en véhicule) |
+| P | Téléphone · M : carte · N : radio · H : klaxon · L : phares |
+| Échap | Pause |
+
+Manette : disposition standard (voir le menu « Commandes »).
+
+## Documentation
+
+| Document | Contenu |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Organisation du code, flux de données, préparation du multijoueur |
+| [DATA_SOURCES.md](DATA_SOURCES.md) | Sources, licences, pipeline de données |
+| [ASSET_LICENSES.md](ASSET_LICENSES.md) | Chaque modèle, texture et son |
+| [docs/RAPPORT_FIDELITE.md](docs/RAPPORT_FIDELITE.md) | Rapport de fidélité géographique (généré) |
+| [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md) | Fonctionnalités réellement opérationnelles |
+| [docs/HISTOIRE.md](docs/HISTOIRE.md) | Campagne « La Cité Phocéenne » (conception) |
+| [PERFORMANCE.md](PERFORMANCE.md) | Mesures et niveaux graphiques |
+| [ROADMAP.md](ROADMAP.md) | Phases de développement |
+| [DEPLOIEMENT.md](DEPLOIEMENT.md) | Mise en ligne gratuite |
+| [CHANGELOG.md](CHANGELOG.md) | Historique |
+
+## Régénérer les données
+
+```bash
+pip install pyproj shapely numpy pillow
+python3 tools/data/fetch_ign.py phase1        # IGN BD TOPO V3 (WFS)
+python3 tools/data/fetch_dem.py phase1        # IGN RGE ALTI (WMS)
+python3 tools/data/fetch_gtfs.py              # GTFS RTM (transport.data.gouv.fr)
+python3 tools/data/build_world.py phase1      # chunks, graphe, mer
+python3 tools/data/build_transit.py phase1    # lignes, arrêts, horaires
+python3 tools/data/render_map.py phase1       # carte du jeu
+python3 tools/data/fidelity_report.py phase1  # rapport de fidélité
+bash tools/assets/fetch_sources.sh && node tools/assets/build_models.mjs   # modèles 3D CC0
+python3 tools/assets/fetch_polyhaven.py && python3 tools/assets/optimize_textures.py
+```
+
+## Avertissement
+
+GTM est une œuvre de fiction. Personnages, organisations, marques et intrigues sont inventés ; aucun quartier réel n'est associé à la criminalité. Le jeu s'inspire de mécaniques de jeux en monde ouvert sans en reprendre les personnages, logos, interfaces ou contenus. Les données géographiques sont © IGN (Licence Ouverte Etalab 2.0) ; les horaires proviennent du GTFS de la RTM publié sur transport.data.gouv.fr.

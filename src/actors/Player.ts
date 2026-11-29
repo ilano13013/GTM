@@ -44,6 +44,7 @@ export class Player {
   onFootstep: ((surface: 'stone' | 'sand' | 'water') => void) | null = null;
   seaAt: (x: number, z: number) => boolean = () => false;
   frozen = false;
+  private pendingHit: { t: number; origin: THREE.Vector3; dir: THREE.Vector3 } | null = null;
 
   constructor(private phys: Physics) {}
 
@@ -104,6 +105,7 @@ export class Player {
     if (this.dead) { this.char.update(dt, 0); return; }
     const p = this.position;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.pendingHit) { this.pendingHit.t -= dt; if (this.pendingHit.t <= 0) { const h = this.pendingHit; this.pendingHit = null; this.onAttack?.('punch', h.origin, h.dir); } }
     // nage : dans la mer, sous le niveau 0,2 m
     const ground = groundY(p.x, p.z);
     this.swimming = this.seaAt(p.x, p.z) && ground < -0.6 && p.y < 0.4;
@@ -286,7 +288,7 @@ export class Player {
     this.char.play(this.combo ? 'Punch_Jab' : 'Punch_Cross', { speed: 1.3, fade: 0.06 });
     this.attackCooldown = 0.42;
     this.stats.stamina -= 4;
-    setTimeout(() => this.onAttack?.('punch', origin, dir), 180);
+    this.pendingHit = { t: 0.18, origin, dir };
   }
 
   reload(): void {

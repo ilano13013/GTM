@@ -1,0 +1,4 @@
+# Cloudflare Pages : `npx wrangler pages deploy dist --project-name=gtm-marseille`
+name = "gtm-marseille"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"

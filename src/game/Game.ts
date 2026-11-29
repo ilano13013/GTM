@@ -279,6 +279,14 @@ export class Game {
     }
   }
 
+  /** Comme simulate(), en rendant la main aux promesses (scripts de mission) toutes les 5 itérations. */
+  async simulateAsync(n: number, dt = 1 / 60): Promise<void> {
+    for (let i = 0; i < n; i += 5) {
+      this.simulate(Math.min(5, n - i), dt);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
   private frame(dt: number): void {
     this.input.poll();
     this.fpsAcc += dt; this.fpsN++;

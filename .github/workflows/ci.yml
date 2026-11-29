@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Vérification des limites Cloudflare Pages (20 000 fichiers, 25 Mio par fichier)
+        run: |
+          n=$(find dist -type f | wc -l); echo "fichiers: $n"; test "$n" -lt 20000
+          big=$(find dist -type f -size +25M | wc -l); echo "fichiers > 25 Mio: $big"; test "$big" -eq 0

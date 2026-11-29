@@ -1,0 +1,5 @@
+# En-têtes Cloudflare Pages : cache long pour les ressources versionnées et les données préparées.
+/assets/*
+  Cache-Control: public, max-age=604800
+/data/*
+  Cache-Control: public, max-age=86400
