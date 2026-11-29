@@ -55,7 +55,7 @@ async function boot(): Promise<void> {
   await game.load(loadP);
   session.build();
   const [vx, vz] = lonLatToLocal(5.3712, 43.2945);
-  game.clock.minutes = Number(params.get('h') || 0) * 60 || 18.2 * 60;
+  game.clock.minutes = Number(params.get('h') || 0) * 60 || 16.3 * 60;
   await game.chunks.preload(vx, vz, 450, (p) => loadP(0.65 + p * 0.33, 'Construction du Vieux-Port…'));
   game.start();
   menuFlyover(game);
@@ -73,6 +73,7 @@ async function boot(): Promise<void> {
     menu.loading('Préparation de la partie…', 0.6);
     try {
       await session.start(mode, save, (p, l) => menu.loading(l, p));
+      if (params.get('h')) game.clock.minutes = Number(params.get('h')) * 60;
       if (!menu.root.classList.contains('banner')) menu.clear();
     } catch (e) {
       console.error(e);

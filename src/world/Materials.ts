@@ -100,7 +100,7 @@ export function createMaterials(): WorldMaterials {
   // ---------------------------------------------------------------- façades
   const walls = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, normalMap: T.plasterN });
   walls.normalMap!.repeat.set(0.33, 0.33);
-  walls.normalScale.set(0.6, 0.6);
+  walls.normalScale.set(0.35, 0.35);
   walls.onBeforeCompile = (sh) => {
     addUniforms(sh, { tPlaster: { value: T.plaster }, tStone: { value: T.stone }, tFort: { value: T.fort } });
     sh.vertexShader = sh.vertexShader
@@ -133,7 +133,7 @@ export function createMaterials(): WorldMaterials {
         vec3 tSt = texture2D(tStone, fu * vec2(0.25, 0.25)).rgb;
         vec3 tFo = texture2D(tFort, fu * 0.2).rgb;
         float lumPl = dot(tPl, vec3(0.333));
-        vec3 col = base * (0.62 + 0.75 * lumPl);
+        vec3 col = base * (0.5 + 0.45 * lumPl);
         facRough = 0.92; facMetal = 0.0; facEmis = vec3(0.0); facFlat = 0.0;
         // salissures et coulures (bas des murs, variations)
         float grime = noise2(fu * vec2(0.35, 0.9) + seed * 17.0);
@@ -188,8 +188,10 @@ export function createMaterials(): WorldMaterials {
             float sl = ffy * floorH * 9.0; float slw = fwidth(sl);
             float slat = 0.75 + 0.25 * mix(smoothstep(0.5 - slw, 0.5 + slw, fract(sl)), 0.5, smoothstep(0.3, 0.8, slw));
             bool closed = r > 0.62;
+            float onShut = closed ? inWin : max(shutL, shutR) * step(0.2, r);
             if (closed) { col = mix(col, sc * slat, inWin); inWin = 0.0; }
-            else col = mix(col, sc * slat, max(shutL, shutR) * step(0.2, r));
+            else col = mix(col, sc * slat, onShut);
+            facFlat = max(facFlat, onShut * 0.85);
           }
           // balcons filants et corniches (haussmannien)
           if (style > 0.5 && style < 1.5) {
@@ -207,7 +209,8 @@ export function createMaterials(): WorldMaterials {
             // reflets et rideaux
             float curtain = step(0.55, h21(vec2(bi * 3.1, fi * 1.7 + seed)));
             glass = mix(glass, vec3(0.42, 0.38, 0.32) * 0.35, curtain * 0.5 * (1.0 - lit));
-            col = glass;
+            float depthShade = 1.0 - 0.55 * smoothstep(y1 - 0.12, y1, ffy) - 0.3 * smoothstep(x0 + 0.06, x0, fx);
+            col = glass * depthShade;
             facRough = storefront ? 0.18 : 0.22; facMetal = 0.35; facFlat = 1.0;
             vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.85, r));
             float inner = 0.6 + 0.4 * noise2(vec2(fx, ffy) * 3.0 + r * 10.0);

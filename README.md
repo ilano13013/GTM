@@ -6,7 +6,9 @@ Jeu d'action-aventure en monde ouvert, jouable dans le navigateur, qui reconstru
 
 Cette version est la **phase 1 — « GTM : Vieux-Port »** : une zone de 10 km² autour du Vieux-Port, du Panier, de la Canebière, de Noailles, de la Joliette et de Notre-Dame de la Garde.
 
-![Vue de contrôle des données de la phase 1](docs/preview_phase1.png)
+![Le Vieux-Port et Notre-Dame de la Garde dans GTM](docs/captures/vieux-port.jpg)
+
+*Capture réelle du jeu (rendu logiciel, qualité « élevé »). Autres captures : [vue aérienne](docs/captures/vue-aerienne.jpg), [quai du Port](docs/captures/quai-du-port.jpg), [mission 1](docs/captures/mission1-cours-lieutaud.jpg), [écran de lancement](docs/captures/ecran-lancement.jpg), [données de la zone](docs/preview_phase1.png).*
 
 ## Lancer le jeu
 
