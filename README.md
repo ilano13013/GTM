@@ -16,7 +16,7 @@ Cette version est la **phase 1 — « GTM : Vieux-Port »** : une zone de 10 km�
 npm install
 npm run dev          # http://localhost:5173
 npm run build        # production dans dist/
-npm test             # 22 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
+npm test             # 29 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
 ```
 
 Aucun compte, aucune API payante : toutes les données sont préparées à l'avance et livrées avec le jeu (`public/data/`).

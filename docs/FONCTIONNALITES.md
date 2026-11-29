@@ -81,7 +81,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | --- | --- | --- |
 | Bus, trams T1/T2/T3, ferry-boat aux horaires réels | ✅ | position interpolée entre arrêts selon `stop_times` |
 | Monter, demander l'arrêt, descendre | ✅ | titre de transport fictif 1,70 € |
-| Métro M1/M2 : choix de station, prochain départ réel, trajet en rame, annonces | ✅ | stations hors zone grisées ; intérieurs génériques |
+| Métro M1/M2 : choix de station, prochain départ réel, trajet en rame, annonces | ✅ | vérifié : Vieux-Port → Colbert | stations hors zone grisées ; intérieurs génériques |
 | Quais et intérieurs de stations | ❌ | entrées signalées par un totem |
 | Horaires dans le téléphone | ✅ | |
 
