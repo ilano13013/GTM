@@ -1,0 +1,57 @@
+"""Configuration partagée du pipeline géographique GTM.
+
+Toutes les coordonnées du jeu sont exprimées dans un repère métrique local
+(projection Transverse Mercator centrée sur le Vieux-Port, facteur d'échelle 1),
+ce qui garantit une échelle 1:1 et des distances exactes à moins de 1 mm/km
+dans la zone de jeu.
+
+Axes du jeu (Three.js) : x = est, y = altitude (NGF-IGN69), z = -nord.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RAW = ROOT / "data_raw"
+OUT = ROOT / "public" / "data"
+
+# Origine du monde : centre du plan d'eau du Vieux-Port.
+ORIGIN_LAT = 43.29510
+ORIGIN_LON = 5.37400
+LOCAL_PROJ = (
+    f"+proj=tmerc +lat_0={ORIGIN_LAT} +lon_0={ORIGIN_LON} +k=1 "
+    "+x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs"
+)
+
+# Zones. La phase 1 couvre le Vieux-Port, le Panier, la Canebière, Noailles,
+# Notre-Dame de la Garde, le Pharo, le Mucem, la Major et Saint-Charles.
+ZONES = {
+    "phase1": {  # (lon_min, lat_min, lon_max, lat_max)
+        "bbox": (5.3520, 43.2800, 5.3920, 43.3080),
+        "label": "Vieux-Port, Panier, Canebière, Noailles, Notre-Dame de la Garde",
+    },
+    # Emprise de la commune de Marseille (16 arrondissements, ~240 km²).
+    "marseille": {
+        "bbox": (5.2280, 43.1690, 5.5330, 43.3920),
+        "label": "Commune de Marseille (16 arrondissements)",
+    },
+}
+
+CHUNK_SIZE = 200.0  # mètres
+
+# Couches BD TOPO V3 récupérées via le WFS de la Géoplateforme IGN.
+IGN_LAYERS = [
+    "batiment",
+    "troncon_de_route",
+    "troncon_de_voie_ferree",
+    "surface_hydrographique",
+    "zone_de_vegetation",
+    "terrain_de_sport",
+    "construction_surfacique",
+    "construction_lineaire",
+    "construction_ponctuelle",
+    "equipement_de_transport",
+    "zone_d_activite_ou_d_interet",
+    "zone_d_habitation",
+    "cimetiere",
+    "arrondissement_municipal",
+    "limite_terre_mer",
+]
