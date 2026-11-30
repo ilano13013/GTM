@@ -29,6 +29,7 @@ export class Routines {
   private terraces: { name: string; x: number; z: number; dx: number; dz: number }[] = [];
   private creating = 0;
   enabled = true;
+  get terraceList(): { name: string; x: number; z: number }[] { return this.terraces; }
 
   constructor(private game: Game, private peds: Pedestrians, private transit: Transit, private shops: () => Shops | null) {
     for (const [name, lon, lat] of TERRACES) {

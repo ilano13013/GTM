@@ -8,6 +8,7 @@ export interface SaveGame {
   savedAt: number;
   playTime: number;
   player: { x: number; y: number; z: number; heading: number; health: number; outfit: string; tint?: number | null; fitness?: number };
+  residents?: Record<string, { met?: number; hurtDay?: number; dead?: boolean }>;
   shops?: { owned: string[]; pending: Record<string, number> };
   money: { cash: number; bank: number; transactions: { t: number; label: string; amount: number }[] };
   clock: { day: number; minutes: number };

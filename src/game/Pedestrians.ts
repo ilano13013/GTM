@@ -34,6 +34,10 @@ export interface Ped {
   dest?: { x: number; z: number; label: string } | null;
   /** ouvrier au travail (animation en boucle) */
   work?: boolean;
+  /** habitant persistant (emploi du temps) */
+  resident?: import('./Residents').Resident;
+  /** arrivé à destination (entré dans un bâtiment) */
+  arrived?: boolean;
 }
 
 const MODELS: CharacterModel[] = ['m_casual', 'm_casual2', 'm_beach', 'm_suit', 'm_worker', 'm_punk', 'f_casual', 'f_formal', 'f_suit', 'f_worker', 'f_punk'];
@@ -70,6 +74,9 @@ export class Pedestrians implements GameSystem {
   hotspots: { x: number; z: number; r: number; w: number }[] = [];
   /** fournie par les routines : destination d'un piéton qui apparaît */
   destinationFor: ((p: Ped) => { x: number; z: number; label: string } | null) | null = null;
+  /** habitants persistants : blessure / décès, répliques personnalisées */
+  onHit: ((p: Ped, killed: boolean) => void) | null = null;
+  talkHook: ((p: Ped) => string | null) | null = null;
 
   constructor(private game: Game) {
     this.pedEdges = game.world.graph.edges.filter((e) => e.flags & EdgeFlag.Ped && !(e.flags & EdgeFlag.Tunnel) && e.length > 8);
@@ -181,7 +188,7 @@ export class Pedestrians implements GameSystem {
     const ppos = player.position;
     for (const p of [...this.peds]) {
       const dist = p.pos.distanceTo(focus);
-      if (dist > 190 && p.mood !== 'flee') { this.remove(p); continue; }
+      if (dist > 190 && p.mood !== 'flee') { p.arrived = true; this.remove(p); continue; }
       // niveau de détail de l'animation
       const cd = p.pos.distanceTo(cam);
       p.char.lodSkip = cd > 80 ? 3 : cd > 40 ? 1 : 0;
@@ -292,13 +299,14 @@ export class Pedestrians implements GameSystem {
   }
 
   say(p: Ped, text: string): void {
-    if (p.pos.distanceTo(this.game.focus) < 30) bus.emit('subtitle', { speaker: 'Passant', text, ms: 2800 });
+    if (p.pos.distanceTo(this.game.focus) < 30) bus.emit('subtitle', { speaker: p.resident ? p.resident.name : 'Passant', text, ms: Math.max(2800, text.length * 55) });
   }
 
   /** Coup porté à un piéton (poing, véhicule, tir). */
   hit(p: Ped, dmg: number, from: THREE.Vector3): void {
     if (p.mood === 'dead') return;
     p.health -= dmg;
+    this.onHit?.(p, p.health <= 0);
     if (p.health <= 0) {
       p.mood = 'dead';
       p.timer = 25;
@@ -358,8 +366,10 @@ export class Pedestrians implements GameSystem {
     const to = this.game.player.position.sub(p.pos);
     p.heading = Math.atan2(to.x, to.z);
     p.char.root.rotation.y = p.heading;
-    this.say(p, pick(pool));
-    setTimeout(() => { if (p.mood === 'talk') { p.char.setPose('none'); p.mood = 'walk'; } }, 4000);
+    const custom = this.talkHook?.(p);
+    this.say(p, custom ?? pick(pool));
+    p.timer = custom ? 7 : 4;
+    setTimeout(() => { if (p.mood === 'talk') { p.char.setPose('none'); p.mood = 'walk'; } }, custom ? 7000 : 4000);
   }
 
   /** Fait apparaître un piéton qui fuit (conducteur éjecté lors d'un vol). */
@@ -371,6 +381,16 @@ export class Pedestrians implements GameSystem {
     p.pos.copy(pos);
     p.mood = 'flee'; p.timer = 10; p.fleeFrom.copy(from);
     this.say(p, pick(LINES.scared));
+  }
+
+  /** Crée un piéton d'un modèle donné à une position (habitants persistants). */
+  async spawnAs(model: CharacterModel, pos: THREE.Vector3, mood: Mood): Promise<Ped | null> {
+    try {
+      const char = await Character.create(model, model.includes('suit') || model.includes('formal'));
+      const p = this.adopt(char, model, pos, 0, mood);
+      if (mood === 'walk') { p.timer = 10 + Math.random() * 20; p.speed = 1.15 + Math.random() * 0.45; p.dir = Math.random() < 0.5 ? 1 : -1; }
+      return p;
+    } catch { return null; }
   }
 
   /** Intègre un personnage créé ailleurs (routines : terrasses, plages, chantiers). */
@@ -390,6 +410,7 @@ export class Pedestrians implements GameSystem {
   }
 
   remove(p: Ped): void {
+    p.resident = undefined;
     p.char.ragdoll?.release();
     p.work = false;
     p.dest = null;
