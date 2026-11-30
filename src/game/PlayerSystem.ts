@@ -75,6 +75,7 @@ export class PlayerSystem implements GameSystem {
     // mort / interpellation
     if (p.dead) {
       this.deathTimer += dt;
+      p.char.update(dt, 0); // animation de chute ou ragdoll
       if (this.deathTimer > 4) { this.deathTimer = 0; this.onDeath?.('wasted'); }
       return;
     }

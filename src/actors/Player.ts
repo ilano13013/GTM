@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RAPIER, Groups, groups, type Physics } from '../physics/Physics';
 import type { Input } from '../core/Input';
 import { Character } from './Character';
+import { Ragdoll } from './Ragdoll';
 import type { CharacterModel } from '../assets/Assets';
 import type { Vehicle } from './Vehicle';
 import type { Ride } from './Ride';
@@ -337,12 +338,16 @@ export class Player {
     if (this.stats.health <= 0) {
       this.stats.health = 0;
       this.dead = true;
-      this.char.setPose('dead');
+      // ragdoll physique à pied ; animation de chute si impossible (véhicule, physique indisponible)
+      const imp = this.velocity.clone().setY(Math.max(0, this.velocity.y));
+      if (from) imp.add(this.position.sub(from).setY(0).normalize().multiplyScalar(2 + amount * 0.05));
+      if (this.mount || !Ragdoll.create(this.char, this.phys, imp)) this.char.setPose('dead');
     } else if (amount > 4 && !this.mount) this.char.play(Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head', { speed: 1.4 });
   }
 
   revive(p: THREE.Vector3): void {
     this.dead = false;
+    this.char.ragdoll?.release();
     this.stats.health = this.stats.maxHealth;
     this.char.setPose('none');
     this.char.stopOneShot();

@@ -59,8 +59,60 @@ export function makeBus(route: TransitRoute, headsign: string): THREE.Group {
   const wm = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 });
   for (const z of [-3.8, 3.6]) for (const x of [-1.15, 1.15]) { const w = new THREE.Mesh(wheelGeo, wm); w.position.set(x, 0.5, z); g.add(w); }
   g.add(body, win, front, stripe, sign);
+  addBusDetails(g, route);
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
   return g;
+}
+
+const busMats: Record<string, THREE.Material> = {};
+function bm(key: string, make: () => THREE.Material): THREE.Material { return (busMats[key] ??= make()); }
+
+/** Détails extérieurs : face arrière (lunette, feux, grille moteur, plaque, publicité fictive), portes, rétroviseurs, pare-chocs. */
+function addBusDetails(g: THREE.Group, route: TransitRoute): void {
+  const glass = bm('glass', () => new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.08, metalness: 0.7 }));
+  const dark = bm('dark', () => new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.7 }));
+  const red = bm('red', () => new THREE.MeshStandardMaterial({ color: 0x9b1010, emissive: 0xff2020, emissiveIntensity: 0.6, roughness: 0.3 }));
+  const amber = bm('amber', () => new THREE.MeshStandardMaterial({ color: 0xb36b00, emissive: 0xffa020, emissiveIntensity: 0.3 }));
+  const white = bm('white', () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dd, emissiveIntensity: 0.5 }));
+  const metal = bm('metal', () => new THREE.MeshStandardMaterial({ color: 0x8c949b, metalness: 0.8, roughness: 0.35 }));
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  // arrière
+  add(new THREE.BoxGeometry(2.2, 0.75, 0.05), glass, 0, 2.6, -6.02);
+  add(new THREE.BoxGeometry(1.9, 0.75, 0.06), bm('grille', () => new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.6, metalness: 0.4 })), 0, 1.0, -6.02);
+  for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(1.8, 0.03, 0.08), metal, 0, 0.72 + i * 0.11, -6.04);
+  for (const x of [-1.12, 1.12]) {
+    add(new THREE.BoxGeometry(0.22, 0.5, 0.06), red, x, 1.25, -6.03);
+    add(new THREE.BoxGeometry(0.22, 0.14, 0.06), amber, x, 0.9, -6.03);
+    add(new THREE.BoxGeometry(0.18, 0.12, 0.06), white, x * 0.9, 0.72, -6.03);
+    // rétroviseurs avant
+    add(new THREE.BoxGeometry(0.08, 0.35, 0.22), dark, x * 1.2, 2.5, 5.7);
+  }
+  add(new THREE.BoxGeometry(2.6, 0.32, 0.18), dark, 0, 0.42, -6.05); // pare-chocs arrière
+  add(new THREE.BoxGeometry(2.6, 0.32, 0.18), dark, 0, 0.42, 6.05); // pare-chocs avant
+  for (const x of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.32, 0.14, 0.05), white, x, 0.75, 6.04); // phares
+  // plaque (texte fictif) et girouette arrière (numéro de ligne)
+  const plate = document.createElement('canvas'); plate.width = 128; plate.height = 32;
+  const pc = plate.getContext('2d')!; pc.fillStyle = '#f4f4f4'; pc.fillRect(0, 0, 128, 32); pc.fillStyle = '#1a3f9c'; pc.fillRect(0, 0, 12, 32); pc.fillRect(116, 0, 12, 32);
+  pc.fillStyle = '#111'; pc.font = 'bold 20px Arial'; pc.textAlign = 'center'; pc.fillText('GT-013-MS', 64, 23);
+  const pt = new THREE.CanvasTexture(plate); pt.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(0.52, 0.12), new THREE.MeshBasicMaterial({ map: pt }), 0, 0.62, -6.07).rotation.y = Math.PI;
+  const num = document.createElement('canvas'); num.width = 64; num.height = 32;
+  const nc = num.getContext('2d')!; nc.fillStyle = '#111'; nc.fillRect(0, 0, 64, 32); nc.fillStyle = '#ffb000'; nc.font = 'bold 24px Arial'; nc.textAlign = 'center'; nc.fillText(route.short, 32, 25);
+  const nt = new THREE.CanvasTexture(num); nt.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: nt }), 0, 3.05, -6.04).rotation.y = Math.PI;
+  // publicité fictive sur la face arrière (sous la lunette)
+  const ad = document.createElement('canvas'); ad.width = 256; ad.height = 64;
+  const ac = ad.getContext('2d')!; const gr = ac.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#1b6fa8'); gr.addColorStop(1, '#43b2c9');
+  ac.fillStyle = gr; ac.fillRect(0, 0, 256, 64); ac.fillStyle = '#fff'; ac.font = 'bold 22px Arial'; ac.textAlign = 'center'; ac.fillText('Calanque FM 104.3', 128, 30); ac.font = '15px Arial'; ac.fillText('la radio du soleil (fictive)', 128, 52);
+  const at = new THREE.CanvasTexture(ad); at.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(2.1, 0.5), new THREE.MeshStandardMaterial({ map: at, roughness: 0.6 }), 0, 1.75, -6.035).rotation.y = Math.PI;
+  // portes côté droit (x > 0), doubles vitrées
+  for (const z of [4.6, 0.2]) {
+    add(new THREE.BoxGeometry(0.04, 2.3, 1.25), glass, 1.285, 1.45, z);
+    add(new THREE.BoxGeometry(0.05, 2.3, 0.04), metal, 1.29, 1.45, z);
+  }
+  // bandeau de couleur de ligne à l'arrière
+  add(new THREE.BoxGeometry(2.58, 0.35, 0.03), bm('line' + route.color, () => new THREE.MeshStandardMaterial({ color: route.color })), 0, 1.2, -6.0);
 }
 
 function makeTram(route: TransitRoute, headsign: string): THREE.Group {

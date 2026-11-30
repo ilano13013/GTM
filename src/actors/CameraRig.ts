@@ -88,7 +88,8 @@ export class CameraRig {
       }
     } else {
       player.char.showHead(this.mode !== 'first');
-      const p = player.char.root.position;
+      // mort : la caméra suit le corps (ragdoll)
+      const p = player.char.ragdoll && !player.char.ragdoll.frozen ? player.char.ragdoll.hips.add(new THREE.Vector3(0, -0.9, 0)) : player.char.root.position;
       if (this.mode === 'first') {
         const head = new THREE.Vector3(0, player.crouching ? 1.15 : 1.66, 0.12).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.heading).add(p);
         this.camera.position.copy(head);
