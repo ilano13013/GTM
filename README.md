@@ -4,11 +4,11 @@
 
 Jeu d'action-aventure en monde ouvert, jouable dans le navigateur, qui reconstruit **la vraie Marseille à l'échelle 1:1** à partir des données publiques de l'IGN (bâtiments, hauteurs, routes, sens de circulation, relief) et des horaires officiels du réseau RTM (GTFS).
 
-Version actuelle : **phase 2 — « Extension du centre-ville »** : 28 km² autour du Vieux-Port, du Panier, de la Canebière, de Noailles, de la Joliette et d'Euroméditerranée (tours CMA CGM et La Marseillaise), de la Belle de Mai, de Longchamp, de la Plaine et du Cours Julien, de Castellane, du Prado, du Vélodrome et de Notre-Dame de la Garde.
+Version actuelle : **phase 3 — « Marseille complète »** : toute la commune (contour officiel IGN, 237,8 km², 16 arrondissements), de l'Estaque aux Goudes, des Calanques à Château-Gombert et La Valentine, avec les îles du Frioul et le Château d'If.
 
 ![Le Vieux-Port et Notre-Dame de la Garde dans GTM](docs/captures/vieux-port.jpg)
 
-*Capture réelle du jeu (rendu logiciel, qualité « élevé »). Autres captures : [vue aérienne](docs/captures/vue-aerienne.jpg), [quai du Port](docs/captures/quai-du-port.jpg), [mission 1](docs/captures/mission1-cours-lieutaud.jpg), [écran de lancement](docs/captures/ecran-lancement.jpg), [Euroméditerranée](docs/captures/euromediterranee.jpg), [Vélodrome un soir de match](docs/captures/velodrome-soir-de-match.jpg), [quai du métro](docs/captures/quai-metro-castellane.jpg), [rame M1](docs/captures/rame-metro-m1.jpg), [données de la zone](docs/preview_phase1.png).*
+*Capture réelle du jeu (rendu logiciel, qualité « élevé »). Autres captures : [vue aérienne](docs/captures/vue-aerienne.jpg), [quai du Port](docs/captures/quai-du-port.jpg), [mission 1](docs/captures/mission1-cours-lieutaud.jpg), [écran de lancement](docs/captures/ecran-lancement.jpg), [Euroméditerranée](docs/captures/euromediterranee.jpg), [Vélodrome un soir de match](docs/captures/velodrome-soir-de-match.jpg), [quai du métro](docs/captures/quai-metro-castellane.jpg), [rame M1](docs/captures/rame-metro-m1.jpg), [Les Goudes](docs/captures/les-goudes.jpg), [L'Estaque](docs/captures/estaque.jpg), [données de la zone](docs/preview_phase1.png).*
 
 ## Lancer le jeu
 
@@ -16,19 +16,19 @@ Version actuelle : **phase 2 — « Extension du centre-ville »** : 28 km² aut
 npm install
 npm run dev          # http://localhost:5173
 npm run build        # production dans dist/
-npm test             # 34 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
+npm test             # 39 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
 ```
 
 Aucun compte, aucune API payante : toutes les données sont préparées à l'avance et livrées avec le jeu (`public/data/`).
 
-Paramètres d'URL utiles : `?zone=centre` (zone de données), `?auto=libre` ou `?auto=histoire` (démarrage direct), `?q=faible|moyen|eleve|ultra` (qualité), `?h=18` (heure de départ).
+Paramètres d'URL utiles : `?zone=marseille` (zone de données, par défaut), `?auto=libre` ou `?auto=histoire` (démarrage direct), `?q=faible|moyen|eleve|ultra` (qualité), `?h=18` (heure de départ).
 
 ## Ce qui est réellement jouable
 
 Voir **[docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)** pour la liste vérifiée, et ce qui n'existe pas encore. En résumé :
 
-- Marseille réelle : 66 540 bâtiments IGN avec hauteurs réelles (cours intérieures comprises), 8 311 tronçons de route avec sens uniques et noms de rues, relief RGE ALTI au pas de 2 m, mer et quais.
-- 74 lignes RTM dans la zone (M1, M2, T1–T3, 69 lignes de bus, ferry-boat), 730 arrêts, quais de métro et rames.
+- Marseille réelle : 262 688 bâtiments IGN avec hauteurs réelles (cours intérieures comprises), 48 586 tronçons de route avec sens uniques et noms de rues, relief RGE ALTI au pas de 2 m, mer, quais et 14 plages.
+- Tout le réseau RTM (M1, M2, T1–T3, 115 lignes de bus, ferry-boat) et la navette maritime vers le Château d'If et le Frioul, aux horaires officiels.
 - Personnage animé (marche, course, sprint, saut, escalade d'obstacles, accroupi, nage, coups, esquive, parade, conduite), IK des jambes sur le relief.
 - Véhicules à suspensions (Rapier) : accélération, freinage, marche arrière, frein à main, phares, clignotants, klaxon, dégâts avec déformation, recharge aux 150 bornes réelles.
 - Circulation sur le graphe IGN (sens uniques, feux), piétons avec réactions et dialogues, police à 5 niveaux.
@@ -74,13 +74,13 @@ Manette : disposition standard (voir le menu « Commandes »).
 
 ```bash
 pip install pyproj shapely numpy pillow
-python3 tools/data/fetch_ign.py centre        # IGN BD TOPO V3 (WFS) ; zones : phase1, centre, marseille
-python3 tools/data/fetch_dem.py centre        # IGN RGE ALTI (WMS)
-python3 tools/data/fetch_gtfs.py              # GTFS RTM (transport.data.gouv.fr)
-python3 tools/data/build_world.py centre      # chunks, graphe, mer
-python3 tools/data/build_transit.py centre    # lignes, arrêts, horaires
-python3 tools/data/render_map.py centre       # carte du jeu
-python3 tools/data/fidelity_report.py centre  # rapport de fidélité
+python3 tools/data/fetch_ign.py marseille     # IGN BD TOPO V3 (WFS) ; zones : phase1, centre, marseille
+python3 tools/data/fetch_dem.py marseille        # IGN RGE ALTI (WMS)
+python3 tools/data/fetch_gtfs.py              # GTFS RTM (transport.data.gouv.fr) ; navette du Frioul : data_raw/gtfs_frioul (DATA_SOURCES.md)
+python3 tools/data/build_world.py marseille      # chunks, graphe, mer
+python3 tools/data/build_transit.py marseille    # lignes, arrêts, horaires
+python3 tools/data/render_map.py marseille       # carte du jeu
+python3 tools/data/fidelity_report.py marseille  # rapport de fidélité
 bash tools/assets/fetch_sources.sh && node tools/assets/build_models.mjs   # modèles 3D CC0
 python3 tools/assets/fetch_polyhaven.py && python3 tools/assets/optimize_textures.py
 ```

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.3.0 — 30 novembre 2026 — Phase 3 « Marseille complète »
+- Commune entière découpée au contour officiel IGN (INSEE 13055, 237,8 km², 70 parties dont les îles) : 262 688 bâtiments, 48 586 tronçons, 6 980 chunks.
+- Formats : JSON gzip décompressé dans le navigateur, relief encodé en résidus 8 bits d'une prédiction 2D (−60 % de poids), carte en 102 tuiles WebP + vue d'ensemble.
+- Réseau RTM complet (121 lignes, 2 748 arrêts) + navette Vieux-Port – If – Frioul (second GTFS officiel).
+- Plages (sable autour des 14 plages IGN), sites naturels (calanques, belvédères) dans le GPS, monuments : Château d'If, Cité radieuse, Buzine, Porte de l'Orient, Marégraphe, église de l'Estaque.
+- Correctif majeur : le plan d'eau passait au-dessus du sol près de la caméra (géométrie trop grande), cause des « flaques ».
+- Recherches « mer » et « arrondissement » indexées (boîtes englobantes).
+- 39 tests ; missions et emplois revérifiés sur la commune entière.
+
 ## 0.2.0 — 30 novembre 2026 — Phase 2 « Extension du centre-ville »
 - Zone « centre » de 28 km² (750 chunks, 66 540 bâtiments, 8 311 tronçons, 74 lignes RTM, 730 arrêts) ; la zone phase 1 est remplacée.
 - Monuments : tours CMA CGM et La Marseillaise (murs-rideaux de verre), Terrasses du Port, Silo d'Arenc, Palais Longchamp, basilique du Sacré-Cœur, Vélodrome (anneau, pelouse, gradins, projecteurs) ; positions de référence recalées sur les toponymes IGN (le Palais du Pharo était décalé d'environ 400 m en phase 1).

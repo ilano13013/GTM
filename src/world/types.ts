@@ -25,6 +25,8 @@ export interface WorldMeta {
   landmarks: Landmark[];
   pois: Poi[];
   services: Service[];
+  /** plages, calanques, belvédères (toponymes IGN) */
+  sites?: { k: 'plage' | 'calanque' | 'belvedere'; name: string; x: number; z: number }[];
   districts: District[];
   arrondissements: { name: string; insee: string; p: number[] }[];
   sea: { p: number[]; h: number[][] }[];
@@ -41,7 +43,7 @@ export interface ChunkRoad {
   /** degré et largeur max aux nœuds a et b ; tw = double sens */
   da: number; db: number; wa: number; wb: number; tw: number;
 }
-export interface ChunkArea { k: 'wood' | 'hedge' | 'scrub' | 'sport' | 'basin'; p: number[] }
+export interface ChunkArea { k: 'wood' | 'hedge' | 'scrub' | 'sport' | 'basin' | 'sand'; p: number[] }
 export interface ChunkRail { k: 'tram' | 'train'; pts: number[] }
 
 export interface ChunkData {
@@ -49,7 +51,9 @@ export interface ChunkData {
   j: number;
   size: number;
   hmN: number;
-  hm: string; // Int16 (dm) base64, hmN x hmN, pas de 2 m, ligne = z croissant
+  /** relief (dm), hmN × hmN au pas de 2 m, ligne = z croissant : hp = résidus 8 bits d'une prédiction 2D (base64), hx = échappements [index, valeur] ; hm = ancien format Int16 */
+  hp?: string; hx?: number[][];
+  hm?: string;
   sea: number;
   b?: ChunkBuilding[];
   r?: ChunkRoad[];

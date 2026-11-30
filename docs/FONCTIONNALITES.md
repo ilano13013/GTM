@@ -1,4 +1,4 @@
-# Fonctionnalités réellement opérationnelles — version 0.2.0 (phase 2)
+# Fonctionnalités réellement opérationnelles — version 0.3.0 (phase 3)
 
 Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · ❌ absent (prévu).
 « Vérifié » signifie testé par un test automatisé (`npm test`) ou par un scénario de bout en bout dans Chromium (`tools/qa/scenario.mjs`), sauf mention « vérifié visuellement ».
@@ -7,17 +7,17 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 
 | Fonction | État | Détails |
 | --- | --- | --- |
-| Géographie réelle 1:1 (centre-ville, 28 km²) | ✅ | IGN BD TOPO V3 ; distances vérifiées (écart < 0,1 %) ; Joliette/Euroméditerranée, Belle de Mai, Longchamp, Castellane, Prado, Vélodrome ajoutés en phase 2 |
-| Bâtiments réels avec hauteurs | ✅ | 66 540 polygones, ≈ 99 % de hauteurs IGN, cours intérieures (95 bâtiments) |
+| Géographie réelle 1:1 (commune entière, 237,8 km²) | ✅ | IGN BD TOPO V3 découpée au contour officiel (INSEE 13055, marge 120 m) ; 6 980 chunks ; îles du Frioul et d'If ; distances vérifiées (écart < 0,1 %) |
+| Bâtiments réels avec hauteurs | ✅ | 262 688 polygones, hauteurs IGN, cours intérieures |
 | Relief réel | ✅ | RGE ALTI 2 m ; routes collées au relief (test) |
-| Routes, noms, sens uniques, ponts | ✅ | 8 311 tronçons ; tunnels non rendus (🟡) |
+| Routes, noms, sens uniques, ponts | ✅ | 48 586 tronçons ; tunnels non rendus (🟡) |
 | Trottoirs, carrefours, passages piétons, marquages | 🟡 | trottoirs de largeur forfaitaire, passages piétons générés aux carrefours (non issus de données) |
 | Feux tricolores | 🟡 | 2 phases sur les grands carrefours estimés ; pas de mâts de feux visibles |
 | Mer, Vieux-Port, quais | ✅ | trait de côte IGN, murs de quai |
 | Végétation méditerranéenne | 🟡 | emprises IGN réelles, arbres placés aléatoirement dedans |
-| Monuments | 🟡 | emprises IGN + volumes approximatifs (Notre-Dame de la Garde, Major, Ombrière, pelouse et gradins du Vélodrome) ; tours CMA CGM et La Marseillaise à leur hauteur IGN en mur-rideau ; voir rapport de fidélité |
+| Monuments | 🟡 | phase 3 : Château d'If, Cité radieuse, Château de la Buzine, Porte de l'Orient, Marégraphe, église de l'Estaque appariés aux emprises IGN ; emprises IGN + volumes approximatifs (Notre-Dame de la Garde, Major, Ombrière, pelouse et gradins du Vélodrome) ; tours CMA CGM et La Marseillaise à leur hauteur IGN en mur-rideau ; voir rapport de fidélité |
 | Streaming par chunks, LOD, workers | ✅ | |
-| 16 arrondissements | ❌ | pipeline prêt (zone `marseille`), non généré |
+| 16 arrondissements | ✅ | vérifié par test (codes INSEE 13201 à 13216) ; plages réelles (14) en sable ; calanques, plages et belvédères dans le GPS |
 | Cycle jour/nuit astronomique | ✅ | soleil réel pour Marseille, éclairage nocturne, fenêtres allumées, lampadaires |
 | Météo : soleil, nuages, pluie, orage, brouillard, mistral, canicule | ✅ | influence circulation, piétons, sols mouillés, vent, vagues ; vêtements des PNJ non adaptés (❌) |
 | Événements dynamiques | 🟡 | marché des Capucins le matin, soir de match au Vélodrome (samedi 20 h 30 – 23 h : projecteurs, foule, chants synthétisés, trafic chargé), feu d'artifice le samedi soir ; concerts et manifestations ❌ |
@@ -85,6 +85,8 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Métro M1/M2 : choix de station, prochain départ réel, trajet en rame, annonces | ✅ | vérifié : Vieux-Port → Colbert | stations hors zone grisées ; intérieurs génériques |
 | Quais de métro | 🟡 | quai générique (nom de la station, afficheur, rame qui entre en gare) pendant l'attente du départ réel ; couloirs et accès ❌ |
 | Horaires dans le téléphone | ✅ | |
+| Navette maritime Vieux-Port – Château d'If – Frioul | ✅ | GTFS « Frioul If Express » (horaires réels) ; tracé reconstitué d'arrêt en arrêt (pas de tracé dans le GTFS) |
+| Ensemble du réseau RTM | ✅ | 121 lignes, 2 748 arrêts ; métro sur ses 29 stations |
 
 ## Interface
 

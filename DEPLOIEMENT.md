@@ -2,16 +2,16 @@
 
 ## État actuel
 
-**Le jeu n'est pas encore en ligne.** L'environnement de développement n'a ni compte Cloudflare ni droit d'administration sur le dépôt GitHub : la mise en ligne demande une action de votre part (5 minutes, gratuit). Tout le reste est prêt et vérifié : `npm run build` produit `dist/` (≈ 53 Mo, 828 fichiers en phase 2).
+**Le jeu n'est pas encore en ligne.** L'environnement de développement n'a ni compte Cloudflare ni droit d'administration sur le dépôt GitHub : la mise en ligne demande une action de votre part (5 minutes, gratuit). Tout le reste est prêt et vérifié : `npm run build` produit `dist/` (≈ 94 Mo, 7 160 fichiers en phase 3).
 
 ## Vérification des quotas
 
 | Hébergeur gratuit | Limite | GTM phase 1 |
 | --- | --- | --- |
-| Cloudflare Pages | 20 000 fichiers, 25 Mio par fichier, bande passante non facturée | 828 fichiers, aucun > 25 Mio ✅ |
-| GitHub Pages | site ≤ 1 Go, ~100 Go/mois de bande passante (limite souple) | 53 Mo ✅ |
+| Cloudflare Pages | 20 000 fichiers, 25 Mio par fichier, bande passante non facturée | 7 160 fichiers, aucun > 25 Mio (le plus gros chunk : 72 Ko) ✅ |
+| GitHub Pages | site ≤ 1 Go, ~100 Go/mois de bande passante (limite souple) | 94 Mo ✅ |
 
-La Marseille complète (phase 3) représenterait ≈ 7 000 chunks : toujours sous la limite de fichiers de Cloudflare Pages ; au-delà, regrouper les chunks par paquets (déjà prévu dans la feuille de route).
+Avec la commune entière (phase 3), on reste sous la limite de 20 000 fichiers de Cloudflare Pages ; une emprise plus large demanderait de regrouper les chunks par paquets.
 
 ## Option A — Cloudflare Pages (recommandé)
 

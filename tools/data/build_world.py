@@ -74,6 +74,14 @@ def proj_geom(g):
     return transform(lambda x, y, z=None: to_local.transform(x, y), g)
 
 
+def level_of(p):
+    """position_par_rapport_au_sol : entier IGN (-2…2) ; valeurs textuelles (« Gué ou radier ») = niveau du sol."""
+    try:
+        return int(p.get("position_par_rapport_au_sol") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def dm(v):
     return int(round(v * 10))
 
@@ -202,6 +210,13 @@ SPECIAL = {
     "velodrome": (5.39590, 43.26985, "Stade Vélodrome"),
     "sacre_coeur": (5.38760, 43.27580, "Basilique du Sacré-Cœur"),
     "joliette_docks_sud": (5.36650, 43.30420, "Place de la Joliette"),
+    # phase 3 (commune entière) — positions à confirmer par les toponymes IGN (voir rapport de fidélité)
+    "chateau_if": (5.32530, 43.27980, "Château d'If"),
+    "cite_radieuse": (5.39630, 43.26150, "Cité radieuse (Le Corbusier)"),
+    "monument_orient": (5.35042, 43.28602, "Monument aux morts de l'Armée d'Orient (Porte de l'Orient)"),
+    "maregraphe": (5.35377, 43.27880, "Marégraphe de Marseille"),
+    "buzine": (5.50248, 43.29535, "Château de la Buzine"),
+    "eglise_estaque": (5.31423, 43.36146, "Église de l'Estaque"),
 }
 
 t0 = time.time()
@@ -400,7 +415,7 @@ for f in road_feats:
         continue
     coords = list(g.coords)
     raw_z = [c[2] if len(c) > 2 else -1000 for c in f["geometry"]["coordinates"]]
-    level = int(p.get("position_par_rapport_au_sol") or 0)
+    level = level_of(p)
     dz = dem_sample([c[0] for c in coords], [c[1] for c in coords])
     zs = []
     for k, c in enumerate(coords):
@@ -529,7 +544,7 @@ for n, d in deg.items():
 # ---------------------------------------------------------------- voies ferrées (tram, train)
 for f in load("troncon_de_voie_ferree"):
     p = f["properties"]
-    if int(p.get("position_par_rapport_au_sol") or 0) < 0:
+    if level_of(p) < 0:
         continue
     g = proj_geom(LineString([c[:2] for c in f["geometry"]["coordinates"]]))
     zs = [float(v) for v in dem_sample([c[0] for c in g.coords], [c[1] for c in g.coords])]
@@ -564,6 +579,23 @@ for f in load("zone_de_vegetation"):
     for poly in polys_of(g):
         veg_polys.append((kind, poly))
         add_area(kind, poly)
+# plages : bande de 40 m le long du trait de côte autour des plages recensées par l'IGN
+beach_pts = []
+for f in load("zone_d_activite_ou_d_interet"):
+    p = f["properties"]
+    t = p.get("toponyme") or ""
+    if p.get("nature") == "Baignade surveillée" or t.startswith("Plage"):
+        c = proj_geom(shape(f["geometry"])).representative_point()
+        if in_clip(c.x, c.y):
+            beach_pts.append(c)
+if beach_pts and coast_lines:
+    coast_all = unary_union(coast_lines)
+    zone_b = unary_union([pt.buffer(320) for pt in beach_pts])
+    sand = coast_all.intersection(zone_b).buffer(40).difference(sea)
+    for poly in polys_of(sand):
+        add_area("sand", poly)
+    print(f"Plages : {len(beach_pts)} plages IGN, {sand.area / 1e4:.1f} ha de sable")
+
 for f in load("terrain_de_sport"):
     add_area("sport", proj_geom(shape(f["geometry"])))
 for g in basins:
@@ -579,8 +611,8 @@ for kind, poly in veg_polys:
     else:
         dens = 1 / 55.0
     if BIG:
-        dens *= 0.6
-    n = min(int(poly.area * dens), 2500)
+        dens *= 0.35
+    n = min(int(poly.area * dens), 1500)
     if n == 0:
         continue
     b = poly.bounds
@@ -625,6 +657,21 @@ print(f"Trait de côte : {coast_count} morceaux")
 
 # ---------------------------------------------------------------- relief par chunk
 N = int(CHUNK_SIZE / 2) + 1  # pas de 2 m
+def encode_heights(a):
+    """Relief en décimètres : résidus d'une prédiction 2D (gauche + haut − diagonale) sur 8 bits,
+    valeurs exactes en échappement quand le résidu dépasse ±127 (falaises). Décodage séquentiel exact."""
+    n = a.shape[0]
+    p = np.zeros_like(a)
+    p[1:, 1:] = a[1:, :-1] + a[:-1, 1:] - a[:-1, :-1]
+    p[0, 1:] = a[0, :-1]
+    p[1:, 0] = a[:-1, 0]
+    e = a - p
+    esc = np.abs(e) > 127
+    r = np.where(esc, 0, e).astype("i1")
+    idx = np.flatnonzero(esc.ravel())
+    return base64.b64encode(r.tobytes()).decode(), [[int(k), int(a.ravel()[k])] for k in idx]
+
+
 USEFUL = set()
 for ci in range(CI0, CI1 + 1):
     for cj in range(CJ0, CJ1 + 1):
@@ -643,9 +690,9 @@ for ci in range(CI0, CI1 + 1):
         # sous la mer : on creuse le fond pour que le plan d'eau (0 m) soit visible
         flat = shapely.contains_xy(sea, XX.ravel(), YN.ravel()).reshape(N, N)
         H = np.where(flat, np.minimum(H, -0.5) - 4.0, np.maximum(H, 0.45))  # terre : jamais sous le plan d'eau
-        q = np.clip(np.round(H * 10), -32000, 32000).astype("<i2")
+        q = np.clip(np.round(H * 10), -32000, 32000).astype(np.int32)
         ch = chunks[(ci, cj)]
-        ch["hm"] = base64.b64encode(q.tobytes()).decode()
+        ch["hp"], ch["hx"] = encode_heights(q)
         ch["sea"] = int(flat.mean() * 100)
 
 # ---------------------------------------------------------------- POI et quartiers
@@ -683,6 +730,27 @@ for f in load("construction_ponctuelle"):
     c = proj_geom(shape(f["geometry"])).representative_point()
     pois.append({"name": p["toponyme"], "cat": "Construction", "nature": p.get("nature"),
                  "x": round(c.x, 1), "z": round(-c.y, 1)})
+
+# sites de plein air pour le GPS : plages, calanques, belvédères (toponymes IGN)
+sites = []
+for f in load("zone_d_activite_ou_d_interet"):
+    p = f["properties"]
+    t = p.get("toponyme") or ""
+    nat = p.get("nature") or ""
+    kind = "plage" if (nat == "Baignade surveillée" or t.startswith("Plage")) else "belvedere" if nat == "Point de vue" else \
+        "calanque" if "Calanque" in t else None
+    if not kind:
+        continue
+    c = proj_geom(shape(f["geometry"])).representative_point()
+    if in_clip(c.x, c.y):
+        sites.append({"k": kind, "name": t, "x": round(c.x, 1), "z": round(-c.y, 1)})
+for f in load("zone_d_habitation"):
+    t = f["properties"].get("toponyme") or ""
+    if t.startswith("Calanque"):
+        c = proj_geom(shape(f["geometry"])).representative_point()
+        if in_clip(c.x, c.y):
+            sites.append({"k": "calanque", "name": t, "x": round(c.x, 1), "z": round(-c.y, 1)})
+print(f"Sites : {len(sites)}")
 
 districts = []
 for f in load("zone_d_habitation"):
@@ -759,7 +827,7 @@ world = {
     "stats": {"buildings": len(blds), "edges": len(edges), "nodes": len(node_list), "trees": tree_count,
               "seaKm2": round(sea.area / 1e6, 3), "signals": len(signals),
               "heightsFromIGN": sum(1 for b in blds if b["hsrc"] == "IGN")},
-    "landmarks": landmarks, "pois": pois, "services": services, "districts": districts, "arrondissements": arrs,
+    "landmarks": landmarks, "pois": pois, "services": services, "sites": sites, "districts": districts, "arrondissements": arrs,
     "sea": sea_out,
     "coarse": {"x0": round(minx, 1), "z0": round(-maxy, 1), "step": step, "w": int(GX.shape[1]), "h": int(GX.shape[0]),
                "data": base64.b64encode(np.clip(np.round(coarse * 10), -32000, 32000).astype("<i2").tobytes()).decode()},

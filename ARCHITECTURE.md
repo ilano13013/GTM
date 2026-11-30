@@ -16,7 +16,7 @@ tools/data (Python)            public/data/phase1           src/ (TypeScript, na
                                                             └──────────────────────────────┘
 ```
 
-Les données sont préparées hors ligne et servies statiquement : le jeu n'interroge **aucune API publique** pendant la partie.
+Les données sont préparées hors ligne et servies statiquement : le jeu n'interroge **aucune API publique** pendant la partie. Elles sont compressées en gzip (`core/fetchJson.ts`, décompression par `DecompressionStream`) ; le relief de chaque chunk est stocké en résidus 8 bits d'une prédiction 2D avec échappements exacts (`Heightfield.decodeHeights`) ; la carte est découpée en tuiles WebP chargées à la demande (`WorldData.mapTile`). Seuls les chunks qui touchent le contour communal existent (`WorldData.chunkExists`).
 
 ## Repère
 

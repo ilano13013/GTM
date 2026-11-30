@@ -5,11 +5,11 @@ import zlib from 'zlib';
 const readJ = (f: string) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f.endsWith('.gz') ? f : f + '.gz')).toString('utf8'));
 import { RoadGraph } from '../src/world/RoadGraph';
 import { buildChunk, offsetRing } from '../src/world/ChunkBuilder';
-import { gridHeight, decodeInt16 } from '../src/world/Heightfield';
+import { gridHeight, decodeHeights } from '../src/world/Heightfield';
 import type { ChunkData, GraphData, WorldMeta, TransitData } from '../src/world/types';
 import { EdgeFlag } from '../src/world/types';
 
-const D = path.resolve(__dirname, '../public/data/centre');
+const D = path.resolve(__dirname, '../public/data/marseille');
 const world = readJ(path.join(D, 'world.json')) as WorldMeta;
 const graphData = readJ(path.join(D, 'graph.json')) as GraphData;
 const graph = new RoadGraph(graphData);
@@ -152,7 +152,7 @@ describe('chunks', () => {
   it('les routes reposent sur le terrain (pas de flottement ni d’enfouissement)', () => {
     // les ponts (altitude IGN du tablier) sont exclus de cette vérification
     const g = buildChunk({ ...chunk, r: (chunk.r ?? []).filter((r) => !r.br), jn: [] });
-    const hm = decodeInt16(chunk.hm);
+    const hm = g.heights;
     const p = g.roads.position;
     let maxGap = 0;
     for (let k = 0; k < p.length; k += 3) {
@@ -250,5 +250,59 @@ describe('phase 2 : centre-ville élargi', () => {
     }
     expect(lines.has('M1')).toBe(true);
     expect(lines.has('M2')).toBe(true);
+  });
+});
+
+describe('phase 3 : commune entière', () => {
+  const lm = (k: string) => world.landmarks.find((l) => l.key === k);
+  const big = world.zone === 'marseille';
+  it.runIf(big)('couvre les 16 arrondissements', () => {
+    const names = new Set(world.arrondissements.map((a) => a.insee));
+    for (let k = 1; k <= 16; k++) expect(names.has(`132${String(k).padStart(2, '0')}`)).toBe(true);
+    expect(world.stats.buildings).toBeGreaterThan(150000);
+  });
+
+  it.runIf(big)('les îles (Château d\'If, Frioul) sont des données réelles', () => {
+    const [x, z] = local(5.3253, 43.2798);
+    const i = Math.floor(x / 200), j = Math.floor(z / 200);
+    expect(world.chunks.some(([a, b]) => a === i && b === j)).toBe(true);
+    expect(lm('chateau_if')?.matched).toBe(true);
+  });
+
+  it.runIf(big)('itinéraire L\'Estaque → Les Goudes (≈ 20 km par la route)', () => {
+    const [ax, az] = local(5.3170, 43.3610);
+    const [bx, bz] = local(5.3450, 43.2160);
+    const r = graph.route(ax, az, bx, bz, 'car');
+    expect(r).not.toBeNull();
+    expect(r!.length).toBeGreaterThan(17000);
+    expect(r!.length).toBeLessThan(32000);
+  });
+
+  it.runIf(big)('aucun bâtiment des communes voisines (Allauch, Aubagne…) au-delà de la marge', () => {
+    // Aubagne centre : 5.570 E 43.292 N (hors emprise) ; Allauch centre : 5.4826 E 43.3366 N
+    const [x, z] = local(5.4826, 43.3366);
+    const i = Math.floor(x / 200), j = Math.floor(z / 200);
+    expect(world.chunks.some(([a, b]) => a === i && b === j)).toBe(false);
+  });
+});
+
+describe('format compressé du relief', () => {
+  it('le décodage reproduit exactement le relief (prédiction 2D + échappements)', () => {
+    // relief synthétique avec une falaise (résidus > 127 → échappements)
+    const n = 101;
+    const a = new Int16Array(n * n);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) a[r * n + c] = Math.round(300 * Math.sin(r / 9) + 40 * c + (c > 60 ? 900 : 0));
+    const res = new Int8Array(n * n);
+    const hx: number[][] = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const k = r * n + c;
+      const p = r > 0 && c > 0 ? a[k - 1] + a[k - n] - a[k - n - 1] : c > 0 ? a[k - 1] : r > 0 ? a[k - n] : 0;
+      const e = a[k] - p;
+      if (Math.abs(e) > 127) hx.push([k, a[k]]); else res[k] = e;
+    }
+    const hp = Buffer.from(res.buffer).toString('base64');
+    const out = decodeHeights(hp, hx, n);
+    expect(Array.from(out)).toEqual(Array.from(a));
+    expect(hx.length).toBeGreaterThan(0);
   });
 });

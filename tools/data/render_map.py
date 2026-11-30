@@ -25,7 +25,7 @@ TM = TILE / S     # mètres par tuile
 OV = 1 / 16       # px par mètre de la vue d'ensemble
 LAND = (38, 42, 48)
 SEA = (28, 66, 98)
-AREA = {"wood": (44, 78, 52), "hedge": (44, 78, 52), "scrub": (60, 80, 58), "sport": (50, 92, 70), "basin": (40, 90, 130)}
+AREA = {"sand": (168, 150, 108), "wood": (44, 78, 52), "hedge": (44, 78, 52), "scrub": (60, 80, 58), "sport": (50, 92, 70), "basin": (40, 90, 130)}
 
 chunks = [read_json(f) for f in sorted((D / "chunks").glob("*.json.gz"))]
 print(len(chunks), "chunks")

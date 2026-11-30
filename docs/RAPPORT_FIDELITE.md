@@ -1,4 +1,4 @@
-# Rapport de fidélité géographique — zone « centre »
+# Rapport de fidélité géographique — zone « marseille »
 
 *Généré automatiquement le 2026-11-30 par `tools/data/fidelity_report.py` à partir des données du jeu.*
 
@@ -6,11 +6,11 @@
 
 | Élément | Valeur |
 | --- | --- |
-| Zone | Centre-ville : Vieux-Port, Joliette, Belle de Mai, Longchamp, Castellane, Prado, Vélodrome |
-| Emprise WGS84 | 5.345–5.405 E, 43.266–43.318 N |
-| Surface couverte | 28.13 km² (objectif final : ~240 km² pour les 16 arrondissements) |
+| Zone | Commune de Marseille (16 arrondissements) |
+| Emprise WGS84 | 5.228–5.533 E, 43.169–43.392 N |
+| Surface couverte | 613.34 km² (objectif final : ~240 km² pour les 16 arrondissements) |
 | Projection | Transverse Mercator locale, facteur d'échelle 1, origine 43.2951 N / 5.374 E |
-| Découpage | 750 chunks de 200 m |
+| Découpage | 6980 chunks de 200 m |
 
 ### Distances de contrôle (repère du jeu vs calcul géodésique sur l'ellipsoïde GRS80)
 
@@ -33,8 +33,8 @@ Sous la mer, le fond est abaissé artificiellement (−4 m sous le niveau) pour 
 
 | Élément | Valeur |
 | --- | --- |
-| Bâtiments (polygones IGN BD TOPO V3) | 66540 |
-| Hauteur issue de l'IGN | 66085 (99.3 %) — les autres reçoivent une hauteur par défaut (3 à 9 m) |
+| Bâtiments (polygones IGN BD TOPO V3) | 262688 |
+| Hauteur issue de l'IGN | 258232 (98.3 %) — les autres reçoivent une hauteur par défaut (3 à 9 m) |
 | Emprise au sol | contour IGN simplifié à 25 cm |
 | Altitude du sol | `altitude_minimale_sol` IGN |
 
@@ -42,36 +42,42 @@ Répartition des styles de façade attribués (règles sur la nature, l'usage et
 
 | Style | Bâtiments |
 | --- | --- |
-| old | 49119 |
-| annex | 12981 |
-| industrial | 2221 |
-| haussmann | 1492 |
-| modern | 495 |
-| stone | 143 |
-| glass | 20 |
-| fort | 12 |
+| old | 175475 |
+| annex | 74097 |
+| industrial | 9440 |
+| haussmann | 1737 |
+| modern | 1352 |
+| stone | 390 |
+| glass | 67 |
+| fort | 64 |
 | joliette_docks_sud | 8 |
-| notre_dame_garde | 5 |
 | reformes | 5 |
-| opera | 4 |
+| notre_dame_garde | 5 |
 | saint_ferreol | 4 |
-| sacre_coeur | 3 |
-| saint_charles | 3 |
+| opera | 4 |
 | longchamp | 3 |
 | palais_bourse | 3 |
+| eglise_estaque | 3 |
 | abbaye_saint_victor | 3 |
+| sacre_coeur | 3 |
+| saint_charles | 3 |
+| cite_radieuse | 2 |
+| prefecture | 2 |
 | hotel_de_ville | 2 |
 | fort_saint_jean | 2 |
 | silo | 2 |
-| prefecture | 2 |
-| terrasses_port | 1 |
 | villa_mediterranee | 1 |
-| velodrome | 1 |
-| docks | 1 |
-| major | 1 |
 | pharo | 1 |
-| mucem | 1 |
+| maregraphe | 1 |
+| monument_orient | 1 |
+| chateau_if | 1 |
+| buzine | 1 |
 | vieille_charite | 1 |
+| velodrome | 1 |
+| mucem | 1 |
+| docks | 1 |
+| terrasses_port | 1 |
+| major | 1 |
 
 **Générés, non issus de données** : fenêtres, persiennes, devantures, couleurs d'enduit, toits en pente (l'IGN donne une hauteur mais pas la forme du toit) et intérieurs. Ils sont produits de façon déterministe à partir des dimensions réelles.
 
@@ -104,6 +110,12 @@ Répartition des styles de façade attribués (règles sur la nature, l'usage et
 | Stade Vélodrome | oui | 42.4 m | 67.3 m | matériau spécifique |
 | Basilique du Sacré-Cœur | oui | 0.0 m | 30.7 m | matériau spécifique |
 | Place de la Joliette | oui | 0.0 m | 12.6 m | matériau spécifique |
+| Château d'If | oui | 0.0 m | 16.6 m | matériau spécifique |
+| Cité radieuse (Le Corbusier) | oui | 0.0 m | 55.3 m | matériau spécifique |
+| Monument aux morts de l'Armée d'Orient (Porte de l'Orient) | oui | 2.3 m | 4.4 m | matériau spécifique |
+| Marégraphe de Marseille | oui | 0.0 m | 5.8 m | matériau spécifique |
+| Château de la Buzine | oui | 0.0 m | 13.7 m | matériau spécifique |
+| Église de l'Estaque | oui | 0.0 m | 17.3 m | matériau spécifique |
 
 Autres éléments ajoutés hors données IGN : Ombrière du Vieux-Port (dimensions publiques approximatives, 46 × 22 m, placée sur le quai de la Fraternité), phares (positions IGN), silhouettes du Château d'If et des îles du Frioul (**hors zone de données, formes approximatives**).
 
@@ -111,20 +123,20 @@ Autres éléments ajoutés hors données IGN : Ombrière du Vieux-Port (dimensio
 
 | Élément | Valeur |
 | --- | --- |
-| Tronçons (arcs) | 8311 |
-| Nœuds | 5913 |
-| Longueur totale | 569.5 km |
-| Tronçons accessibles en voiture | 6258 |
-| Sens uniques (IGN `sens_de_circulation`) | 3820 |
-| Tronçons nommés | 6565 (79.0 %) — noms IGN, accents restitués par dictionnaire |
-| Feux tricolores | 122 (**estimés** : carrefours de degré ≥ 4 entre voies larges ; l'IGN ne recense pas les feux) |
+| Tronçons (arcs) | 48586 |
+| Nœuds | 37796 |
+| Longueur totale | 4004.9 km |
+| Tronçons accessibles en voiture | 33274 |
+| Sens uniques (IGN `sens_de_circulation`) | 10723 |
+| Tronçons nommés | 28740 (59.2 %) — noms IGN, accents restitués par dictionnaire |
+| Feux tricolores | 329 (**estimés** : carrefours de degré ≥ 4 entre voies larges ; l'IGN ne recense pas les feux) |
 
 Largeurs de chaussée : `largeur_de_chaussee` IGN si renseignée, sinon nombre de voies × 3,1 m, sinon valeur par nature. Trottoirs : largeur forfaitaire de 2,2 m sur les voies urbaines (**non issue de données**). Tunnels : présents dans le graphe, non rendus ni empruntés par le trafic en phase 1.
 
 ## 5. Mer, ports et végétation
 
-* Mer : 9.459 km² dans la zone, reconstruite en polygonisant le trait de côte IGN (`limite_terre_mer`) et les bassins portuaires (`surface_hydrographique`). Murs de quai générés le long du trait de côte là où le sol dépasse 0,7 m.
-* Végétation : emprises IGN (`zone_de_vegetation`, haies, bois) ; les 44818 arbres y sont **placés aléatoirement (graine fixe)** — l'IGN ne fournit pas la position des arbres. Palmiers des quais : décor.
+* Mer : 279.366 km² dans la zone, reconstruite en polygonisant le trait de côte IGN (`limite_terre_mer`) et les bassins portuaires (`surface_hydrographique`). Murs de quai générés le long du trait de côte là où le sol dépasse 0,7 m.
+* Végétation : emprises IGN (`zone_de_vegetation`, haies, bois) ; les 510222 arbres y sont **placés aléatoirement (graine fixe)** — l'IGN ne fournit pas la position des arbres. Palmiers des quais : décor.
 
 ## 6. Transports en commun (GTFS RTM)
 
@@ -132,10 +144,10 @@ Largeurs de chaussée : `largeur_de_chaussee` IGN si renseignée, sinon nombre d
 | --- | --- |
 | Flux | 20261128 → 20270127 (version 29/11/2026-04:21) |
 | Jours de référence | dimanche 2026-11-29, semaine 2026-12-01, samedi 2026-12-05 |
-| Lignes desservant la zone | {'bus': 69, 'ferry': 1, 'metro': 2, 'tram': 3} |
-| Lignes | 6, 7, 12, 15, 16, 17, 18, 19, 22, 23, 24, 29, 31, 32, 33, 34, 35, 40, 41, 42, 44, 45, 48, 49, 50, 52, 53, 54, 55, 56, 59, 60, 61, 67, 72, 73, 74, 7B, 80, 81, 83, 84, 86, 88, 89, 91, B1, M1, M2, N1, N2, S7, T1, T2, T3, 12B, 12S, 15S, 22S, 35T, 42T, 509, 518, 530, 533, 535, 540, 582, 82S, B14, B1E, BM2, BM1A, BM1B, FERRY |
-| Arrêts dans la zone | 730 |
-| Départs conservés (3 jours types) | 19806 |
+| Lignes desservant la zone | {'bus': 115, 'ferry': 2, 'metro': 2, 'tram': 3} |
+| Lignes | 1, 2, 3, 4, 5, 6, 7, 9, 10, 12, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 4B, 50, 51, 52, 53, 54, 55, 56, 59, 60, 61, 62, 63, 64, 67, 70, 72, 73, 74, 7B, 80, 81, 83, 84, 86, 88, 89, 91, 95, 96, 98, B1, B2, B3, B4, B5, M1, M2, N1, N2, S1, S2, S3, S4, S5, S6, S7, S8, T1, T2, T3, 107, 121, 122, 12B, 12S, 142, 144, 15S, 22S, 28B, 35T, 36B, 42T, 509, 518, 530, 533, 535, 540, 582, 82S, B14, B1E, BM2, 1100, BM1A, BM1B, FERRY, Frioul |
+| Arrêts dans la zone | 2689 |
+| Départs conservés (3 jours types) | 28638 |
 
 Tracés : `shapes.txt` ; arrêts : `stops.txt` ; temps de parcours et départs : `stop_times.txt`, `trips.txt`, `calendar*.txt`. Les véhicules circulent selon ces horaires. Les entrées de métro sont placées à la position GTFS des quais (approximation : les accès réels ne sont pas dans le GTFS). Les intérieurs souterrains sont **fictifs et génériques**.
 

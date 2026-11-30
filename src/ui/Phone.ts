@@ -133,11 +133,13 @@ export class Phone {
         const items: [string, number, number][] = [
           ...lm.map((l) => [l.name, l.x, l.z] as [string, number, number]),
           ...this.transit.metroStations.map((m) => [`Métro ${m.name}`, m.x, m.z] as [string, number, number]),
+          ...(g.world.meta.sites ?? []).map((x) => [`${x.k === 'plage' ? '🏖️' : x.k === 'calanque' ? '🪨' : '🔭'} ${x.name}`, x.x, x.z] as [string, number, number]),
           ...this.properties.filter((p) => this.owned.has(p.id)).map((p) => [`🏠 ${p.name}`, p.x, p.z] as [string, number, number]),
         ];
         const f = g.focus;
         const charger = [...g.world.meta.services].filter((x) => x.k === 'charge').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
         const parking = [...g.world.meta.services].filter((x) => x.k === 'parking').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
+        items.sort((a, b) => Math.hypot(a[1] - f.x, a[2] - f.z) - Math.hypot(b[1] - f.x, b[2] - f.z));
         if (charger) items.unshift(['⚡ Borne de recharge la plus proche', charger.x, charger.z]);
         if (parking) items.unshift([`🅿️ Parking le plus proche${parking.name ? ' (' + parking.name + ')' : ''}`, parking.x, parking.z]);
         h(`<button class="ph-wide" data-map="1">🗺️ Ouvrir la carte plein écran</button>${this.nav.target ? '<button class="ph-wide" data-clear="1">✖ Effacer la destination</button>' : ''}

@@ -40,7 +40,7 @@ async function boot(): Promise<void> {
     return;
   }
   const params = new URLSearchParams(location.search);
-  const game = new Game(canvas, params.get('zone') || 'centre');
+  const game = new Game(canvas, params.get('zone') || 'marseille');
   (window as unknown as { gtm: Game }).gtm = game;
   const forced = params.get('q');
   if (forced && ['faible', 'moyen', 'eleve', 'ultra'].includes(forced)) game.settings.update({ quality: forced as 'moyen' });
@@ -62,7 +62,7 @@ async function boot(): Promise<void> {
 
   const showMain = async () => {
     const story = await SaveStore.load('histoire');
-    const info = story ? `Partie en cours : ${Math.floor(story.playTime / 60)} min de jeu, ${story.missions.completed.length} mission(s) terminée(s).` : 'Zone jouable (phase 2, 28 km²) : Vieux-Port, Panier, Joliette – Euroméditerranée, Belle de Mai, Longchamp, Cours Julien, Castellane, Prado, Vélodrome, Endoume.';
+    const info = story ? `Partie en cours : ${Math.floor(story.playTime / 60)} min de jeu, ${story.missions.completed.length} mission(s) terminée(s).` : 'Zone jouable (phase 3) : toute la commune de Marseille, 16 arrondissements et îles du Frioul — de l\'Estaque aux Goudes, des Calanques à Château-Gombert.';
     menu.main({
       continueStory: story ? () => startGame('histoire', story) : undefined,
       newStory: () => { void SaveStore.remove('histoire'); startGame('histoire', null); },

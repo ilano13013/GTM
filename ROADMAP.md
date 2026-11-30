@@ -13,9 +13,12 @@ Reporté :
 - Import OpenStreetMap (commerces, feux, passages piétons, arbres d'alignement) : Overpass et Geofabrik toujours injoignables depuis l'environnement de construction.
 - Format binaire des chunks, textures KTX2.
 
-## Phase 3 — Marseille complète
-- Zone `marseille` (16 arrondissements, ~240 km²) : pipeline déjà paramétré ; prévoir ~7 000 chunks, découpage en paquets et chargement progressif ; vérifier les quotas d'hébergement (voir DEPLOIEMENT.md).
-- Monuments : Vélodrome, tour CMA CGM, La Marseillaise, Palais Longchamp, Corniche, Vallon des Auffes, Calanques, Frioul et If réels.
+## Phase 3 — Marseille complète ✅ (version 0.3.0)
+Fait : commune entière (237,8 km², 16 arrondissements, Frioul, If), 6 980 chunks compressés (relief prédit sur 8 bits), carte en tuiles, réseau RTM complet et navette du Frioul, plages, sites naturels dans le GPS, monuments supplémentaires.
+
+Reste de la phase :
+- Monuments encore génériques : Hôpital Caroline et Château Borély (emprises non identifiées avec certitude), Corniche Kennedy et Vallon des Auffes (rendus par les données, sans traitement spécifique).
+- Végétation des massifs (Calanques, Étoile) : densité d'arbres réduite pour le poids des données.
 
 ## Phase 4 — Monde vivant
 Intérieurs (boulangeries, bars, salles de sport…), routines des PNJ, scooters/motos/vélos/bateaux, couverture, ragdoll, personnalisation, activités (pétanque, football, pêche, chauffeur de bus).

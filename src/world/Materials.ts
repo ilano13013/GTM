@@ -84,13 +84,15 @@ export function createMaterials(): WorldMaterials {
         float g = smoothstep(0.5, 1.0, vCover) * (1.0 - step(1.5, vCover));
         float scrub = smoothstep(2.5, 3.0, vCover) * (1.0 - step(3.5, vCover));
         float sport = smoothstep(1.5, 2.0, vCover) * (1.0 - step(2.5, vCover));
-        float sea = smoothstep(3.5, 4.0, vCover);
+        float sea = smoothstep(3.5, 4.0, vCover) * (1.0 - step(4.5, vCover));
+        float beach = smoothstep(4.5, 5.0, vCover);
         vec3 col = ground;
         col = mix(col, grass, g);
         col = mix(col, mix(grass, rock, 0.45), scrub);
         col = mix(col, vec3(0.32, 0.45, 0.3) * (0.8 + 0.4 * grass.g), sport);
         col = mix(col, rock, smoothstep(0.28, 0.5, vSlope));
         col = mix(col, sand * 0.7, sea);
+        col = mix(col, sand * vec3(1.08, 1.02, 0.92), beach);
         col *= mix(1.0, 0.72, uWet * (1.0 - sea));
         diffuseColor.rgb *= col;
       `)

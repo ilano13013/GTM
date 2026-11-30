@@ -6,11 +6,11 @@ Les mesures ci-dessous viennent de `tools/qa/scenario.mjs` (Chromium headless, r
 
 | Qualité | Chunks chargés | Appels de rendu / image | Triangles / image | Temps CPU de simulation | Mémoire JS |
 | --- | --- | --- | --- | --- | --- |
-| Faible | 36 | 430 | 1,37 M | 3,8 ms | 109 Mo |
-| Moyen | 60 | 932 | 2,05 M | 4,3 ms | 148 Mo |
+| Faible | 36 | 270 | 1,65 M | 2,4 ms | 157 Mo |
+| Moyen | 60 | 750 | 2,28 M | 2,6 ms | 188 Mo |
 | Ultra (phase 1) | 116 | 2 082 | 5,35 M | 11,4 ms | 199 Mo |
 
-Zone « centre » (phase 2), sauf la ligne Ultra mesurée en phase 1. Le nombre de chunks chargés dépend du rayon de vue, pas de la taille de la ville.
+Commune entière (phase 3), sauf la ligne Ultra mesurée en phase 1. La mémoire inclut le graphe routier de la commune (48 586 tronçons). Le nombre de chunks chargés dépend du rayon de vue, pas de la taille de la ville.
 
 « Temps CPU de simulation » : moyenne glissante du temps passé dans la boucle hors rendu (streaming, IA, physique, interface). Il laisse de la marge pour 60 i/s côté CPU sur la machine de construction.
 
@@ -21,8 +21,9 @@ Zone « centre » (phase 2), sauf la ligne Ultra mesurée en phase 1. Le nombre 
 | Ressource | Taille | Compressée (gzip) |
 | --- | --- | --- |
 | Code (JS + CSS) | 3,2 Mo | ≈ 1,1 Mo (dont Rapier/WASM 0,83 Mo) |
-| Données Marseille (750 chunks + graphe + GTFS + monde) | ≈ 36 Mo JSON | ≈ 10 Mo ; un chunk ≈ 12 Ko |
-| Carte (map.webp, 0,8 px/m) | 2,5 Mo | — |
+| Données de la commune (6 980 chunks gzip) | 56 Mo | un chunk ≈ 8 Ko (max 72 Ko) ; seuls les chunks proches sont téléchargés |
+| Démarrage (monde, graphe, transports) | ≈ 6,6 Mo gzip | graphe 3,5 Mo, monde 2,6 Mo, GTFS 0,5 Mo |
+| Carte (102 tuiles WebP + vue d'ensemble) | ≈ 10 Mo | tuiles chargées à la demande |
 | Textures (11 matériaux PBR 1K) | 7,6 Mo | — |
 | Modèles 3D | 5,0 Mo | meshopt |
 

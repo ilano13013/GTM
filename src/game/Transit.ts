@@ -89,7 +89,7 @@ function makeTram(route: TransitRoute, headsign: string): THREE.Group {
   return g;
 }
 
-function makeFerry(): THREE.Group {
+function makeFerry(big = false): THREE.Group {
   const g = new THREE.Group();
   const hull = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 11), new THREE.MeshStandardMaterial({ color: 0x0f6d8a, roughness: 0.5 }));
   hull.position.y = 0.4;
@@ -100,6 +100,7 @@ function makeFerry(): THREE.Group {
   const win = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.9, 5.6), new THREE.MeshStandardMaterial({ color: 0x14232c, roughness: 0.1, metalness: 0.6 }));
   win.position.y = 2.6;
   g.add(hull, deck, cabin, win);
+  if (big) g.scale.set(1.7, 1.5, 2.4); // navette du Frioul : plus grande que le ferry-boat du Vieux-Port
   return g;
 }
 
@@ -273,7 +274,7 @@ export class Transit implements GameSystem {
         let r = this.running.get(key);
         if (!r) {
           const head = pr.p.headsign || g.world.transit.stops[pr.p.stops[pr.p.stops.length - 1]].name;
-          const mesh = pr.route.type === 'tram' ? makeTram(pr.route, head) : pr.route.type === 'ferry' ? makeFerry() : makeBus(pr.route, head);
+          const mesh = pr.route.type === 'tram' ? makeTram(pr.route, head) : pr.route.type === 'ferry' ? makeFerry(pr.route.id.startsWith('FRI-')) : makeBus(pr.route, head);
           g.scene.add(mesh);
           r = { key, pat: pr, dep, mesh, pos: pos.clone(), heading, atStop: st.atStop, nextStop: st.next };
           this.running.set(key, r);

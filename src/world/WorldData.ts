@@ -19,7 +19,7 @@ export class WorldData {
   base: string;
   seaPolys: Float32Array[] = [];
 
-  constructor(public zone = 'centre') {
+  constructor(public zone = 'marseille') {
     this.base = `${import.meta.env.BASE_URL}data/${zone}/`;
   }
 
@@ -37,7 +37,6 @@ export class WorldData {
     const mr = await fetch(this.base + 'map.json');
     this.mapMeta = (await mr.json()) as MapMeta;
     this.mapImage = await this.loadImage(this.mapMeta.overview);
-    for (const s of this.meta.sea) this.seaPolys.push(new Float32Array(s.p.map((v) => v / 10)));
   }
 
   loadImage(file: string): Promise<HTMLImageElement> {
@@ -80,13 +79,23 @@ export class WorldData {
   }
 
   /** Point dans la mer (polygones IGN : trait de côte + bassins portuaires). */
-  isSea(x: number, z: number): boolean {
-    for (const p of this.seaPolys) if (pointInPoly(p, x, z)) return !this.inHole(x, z);
-    return false;
-  }
+  private seaIdx: { poly: Float32Array; holes: Float32Array[]; bb: [number, number, number, number] }[] | null = null;
+  private arrIdx: { name: string; poly: Float32Array; bb: [number, number, number, number] }[] | null = null;
 
-  private inHole(x: number, z: number): boolean {
-    for (const s of this.meta.sea) for (const h of s.h) if (pointInPoly(new Float32Array(h.map((v) => v / 10)), x, z)) return true;
+  /** Point dans la mer (polygones IGN : trait de côte + bassins portuaires). Index avec boîtes englobantes. */
+  isSea(x: number, z: number): boolean {
+    if (!this.seaIdx) {
+      this.seaIdx = this.meta.sea.map((s) => {
+        const poly = new Float32Array(s.p.map((v) => v / 10));
+        return { poly, holes: s.h.map((h) => new Float32Array(h.map((v) => v / 10))), bb: bbox(poly) };
+      });
+    }
+    for (const s of this.seaIdx) {
+      if (x < s.bb[0] || x > s.bb[2] || z < s.bb[1] || z > s.bb[3]) continue;
+      if (!pointInPoly(s.poly, x, z)) continue;
+      for (const h of s.holes) if (pointInPoly(h, x, z)) return false;
+      return true;
+    }
     return false;
   }
 
@@ -101,9 +110,16 @@ export class WorldData {
   }
 
   arrondissementAt(x: number, z: number): string {
-    for (const a of this.meta.arrondissements) if (pointInPoly(new Float32Array(a.p.map((v) => v / 10)), x, z)) return a.name;
+    if (!this.arrIdx) this.arrIdx = this.meta.arrondissements.map((a) => { const poly = new Float32Array(a.p.map((v) => v / 10)); return { name: a.name, poly, bb: bbox(poly) }; });
+    for (const a of this.arrIdx) if (x >= a.bb[0] && x <= a.bb[2] && z >= a.bb[1] && z <= a.bb[3] && pointInPoly(a.poly, x, z)) return a.name;
     return '';
   }
+}
+
+function bbox(p: Float32Array): [number, number, number, number] {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
+  return [a, b, c, d];
 }
 
 export function pointInPoly(p: ArrayLike<number>, x: number, z: number): boolean {

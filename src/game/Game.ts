@@ -100,7 +100,7 @@ export class Game {
   /** objets rendus mais non simulés (menu) */
   menuCamera: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
-  constructor(public canvas: HTMLCanvasElement, zone = 'centre') {
+  constructor(public canvas: HTMLCanvasElement, zone = 'marseille') {
     const preset = this.settings.preset;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias, powerPreference: 'high-performance', stencil: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * preset.pixelRatio);

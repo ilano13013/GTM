@@ -11,6 +11,24 @@ export function decodeInt16(b64: string): Int16Array {
   return new Int16Array(buf);
 }
 
+/** Décodage du relief compressé (résidus 8 bits d'une prédiction 2D + échappements exacts). */
+export function decodeHeights(hp: string, hx: number[][], n: number): Int16Array {
+  const bin = atob(hp);
+  const out = new Int16Array(n * n);
+  const esc = new Map<number, number>();
+  for (const [k, v] of hx) esc.set(k, v);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const k = r * n + c;
+    const e = esc.get(k);
+    if (e !== undefined) { out[k] = e; continue; }
+    let res = bin.charCodeAt(k);
+    if (res > 127) res -= 256;
+    const pred = r > 0 && c > 0 ? out[k - 1] + out[k - n] - out[k - n - 1] : c > 0 ? out[k - 1] : r > 0 ? out[k - n] : 0;
+    out[k] = pred + res;
+  }
+  return out;
+}
+
 /** Altitude dans une grille régulière (valeurs en décimètres), triangulation (0,0)-(1,0)-(0,1) / (1,0)-(1,1)-(0,1). */
 export function gridHeight(data: Int16Array, w: number, h: number, step: number, lx: number, lz: number): number {
   let fx = lx / step, fz = lz / step;

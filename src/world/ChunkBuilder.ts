@@ -1,7 +1,7 @@
 // Construction des géométries d'un chunk (exécutée dans un Web Worker, sans dépendance au DOM).
 // Entrée : ChunkData (IGN). Sortie : tableaux typés transférables, prêts pour BufferGeometry et Rapier.
 import { ShapeUtils, Vector2 } from 'three';
-import { decodeInt16, gridHeight } from './Heightfield';
+import { decodeHeights, decodeInt16, gridHeight } from './Heightfield';
 import type { ChunkData } from './types';
 
 export interface GeoArrays {
@@ -39,6 +39,7 @@ export const STYLE_ID: Record<string, number> = {
   saint_charles: 3, hotel_de_ville: 3, palais_bourse: 3, saint_ferreol: 3, vieille_charite: 3, opera: 3,
   prefecture: 3, reformes: 3, villa_mediterranee: 2, docks: 5,
   glass: 9, terrasses_port: 2, silo: 5, longchamp: 3, sacre_coeur: 3, joliette_docks_sud: 1, velodrome: 10,
+  chateau_if: 4, hopital_caroline: 3, cite_radieuse: 2, chateau_borely: 3, monument_orient: 3, maregraphe: 3, buzine: 3, eglise_estaque: 3,
 };
 
 // Teintes d'enduits marseillais (ocres, crèmes, roses, sienne) ; pierre calcaire ; béton.
@@ -162,7 +163,7 @@ export function buildChunk(c: ChunkData): ChunkGeometry {
   const S = c.size;
   const step = S / (N - 1);
   const x0 = c.i * S, z0 = c.j * S;
-  const heights = decodeInt16(c.hm);
+  const heights = c.hp ? decodeHeights(c.hp, c.hx ?? [], N) : decodeInt16(c.hm!);
   const H = (x: number, z: number) => gridHeight(heights, N, N, step, x - x0, z - z0);
 
   // ------------------------------------------------------------ terrain
@@ -182,7 +183,7 @@ export function buildChunk(c: ChunkData): ChunkGeometry {
       if (y < -3) cover = 4;
       else for (const a of areas) {
         if (a.k === 'basin') continue;
-        if (pointInPoly(a.p, x, z)) { cover = a.k === 'sport' ? 2 : a.k === 'scrub' ? 3 : 1; break; }
+        if (pointInPoly(a.p, x, z)) { cover = a.k === 'sport' ? 2 : a.k === 'scrub' ? 3 : a.k === 'sand' ? 5 : 1; break; }
       }
       terrain.attr('aCover', 1, cover);
     }

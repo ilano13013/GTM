@@ -13,6 +13,7 @@ Les horaires sont ceux du fichier GTFS ; aucun horaire n'est inventé.
 import csv
 import datetime as dt
 import json
+import math
 import sys
 from collections import defaultdict
 
@@ -21,14 +22,18 @@ from pyproj import Transformer
 from config import LOCAL_PROJ, OUT, RAW, ZONES, write_json_gz
 
 ZONE = sys.argv[1] if len(sys.argv) > 1 else "phase1"
-G = RAW / "gtfs_rtm"
+# Flux GTFS fusionnés (identifiants déjà préfixés par réseau : RTM-, FRI-)
+FEEDS = [d for d in (RAW / "gtfs_rtm", RAW / "gtfs_frioul") if (d / "stops.txt").exists()]
 to_local = Transformer.from_crs("EPSG:4326", LOCAL_PROJ, always_xy=True)
 MARGIN = 600.0  # m autour de la zone : on garde les arrêts proches pour les trajets
 
 
-def rows(name):
-    with open(G / name, encoding="utf-8-sig") as f:
-        yield from csv.DictReader(f)
+def rows(name, feeds=None):
+    for G in feeds or FEEDS:
+        if not (G / name).exists():
+            continue
+        with open(G / name, encoding="utf-8-sig") as f:
+            yield from csv.DictReader(f)
 
 
 def secs(t):
@@ -36,7 +41,7 @@ def secs(t):
     return int(h) * 3600 + int(m) * 60 + int(s)
 
 
-feed = next(rows("feed_info.txt"))
+feed = next(rows("feed_info.txt", [RAW / "gtfs_rtm"]))
 start = dt.datetime.strptime(feed["feed_start_date"], "%Y%m%d").date()
 # jours de référence : premier mardi, samedi et dimanche après le début du flux
 REF = {}
@@ -130,7 +135,7 @@ for key, p in patterns.items():
     r = routes[p["route"]]
     rtype = TYPE.get(r["route_type"], "bus")
     out_routes[p["route"]] = {
-        "id": p["route"], "short": r["route_short_name"], "long": r["route_long_name"], "type": rtype,
+        "id": p["route"], "short": "Frioul" if p["route"].startswith("FRI-") else r["route_short_name"], "long": r["route_long_name"], "type": rtype,
         "color": "#" + (r["route_color"] or "888888"), "text": "#" + (r["route_text_color"] or "ffffff"),
     }
     pts = sorted(shapes.get(p["shape"], []))
@@ -138,6 +143,15 @@ for key, p in patterns.items():
     for _, lon, lat in pts:
         x, y = to_local.transform(lon, lat)
         sh += [round(x, 1), round(-y, 1)]
+    if not sh:  # flux sans tracés (navette du Frioul) : d'arrêt en arrêt, en passant par l'entrée du Vieux-Port
+        mx, my = to_local.transform(5.3605, 43.2957)  # passe entre le fort Saint-Jean et le fort Saint-Nicolas
+        prev = None
+        for sid in p["stops"]:
+            x, y = stops[sid]["x"], stops[sid]["y"]
+            if prev is not None and ((math.hypot(prev[0], prev[1]) < 1200) != (math.hypot(x, y) < 1200)):
+                sh += [round(mx, 1), round(-my, 1)]
+            sh += [round(x, 1), round(-y, 1)]
+            prev = (x, y)
     for daytype in p["deps"]:
         p["deps"][daytype].sort()
     need_stops.update(p["stops"])
@@ -158,7 +172,7 @@ by_type = defaultdict(int)
 for r in out_routes.values():
     by_type[r["type"]] += 1
 out = {
-    "source": "GTFS RTM — transport.data.gouv.fr (ressource 39589), Licence Ouverte / ODbL selon jeu de données",
+    "source": "GTFS RTM (ressource 39589) et GTFS Frioul If Express (ressource 39599) — transport.data.gouv.fr, Métropole Aix-Marseille-Provence",
     "feed": {"start": feed["feed_start_date"], "end": feed["feed_end_date"], "version": feed.get("feed_version")},
     "refDays": {k: str(v) for k, v in REF.items()},
     "routes": out_routes, "stops": out_stops, "patterns": out_patterns,
