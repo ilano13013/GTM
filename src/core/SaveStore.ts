@@ -7,7 +7,8 @@ export interface SaveGame {
   mode: 'histoire' | 'libre';
   savedAt: number;
   playTime: number;
-  player: { x: number; y: number; z: number; heading: number; health: number; outfit: string };
+  player: { x: number; y: number; z: number; heading: number; health: number; outfit: string; tint?: number | null; fitness?: number };
+  shops?: { owned: string[]; pending: Record<string, number> };
   money: { cash: number; bank: number; transactions: { t: number; label: string; amount: number }[] };
   clock: { day: number; minutes: number };
   missions: { completed: string[]; current: string | null; step: number };

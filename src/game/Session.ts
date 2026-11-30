@@ -11,6 +11,7 @@ import { PlayerSystem } from './PlayerSystem';
 import { Navigation } from './Navigation';
 import { Missions, PLACES } from './Missions';
 import { Interior } from './Interior';
+import { Shops } from './Shops';
 import { MetroRide } from './MetroRide';
 import { emptySave } from './GameState';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -38,6 +39,7 @@ export class Session {
   map!: MapView;
   phone!: Phone;
   interior!: Interior;
+  shops!: Shops;
   metro!: MetroRide;
   mode: 'histoire' | 'libre' = 'libre';
   private paused = false;
@@ -166,6 +168,7 @@ export class Session {
     g.menuCamera = null;
     await g.spawn(pos, heading, progress);
     g.economy.cash = s.money.cash; g.economy.bank = s.money.bank; g.economy.transactions = s.money.transactions ?? [];
+    if (s.player.tint != null) g.player.tint = s.player.tint;
     if (s.player.outfit && s.player.outfit !== g.player.outfit) await g.player.changeOutfit(s.player.outfit as never, g.scene);
     g.player.char.groundAt = g.groundY;
     g.player.stats.health = s.player.health || 100;
@@ -177,6 +180,14 @@ export class Session {
     this.ps.respawnPoint.set(dx, g.world.heights.height(dx, dz), dz + 1.5);
     this.interior = new Interior(g, this.ps, PLACES.apartmentDoor);
     this.interior.onSleep = () => void this.save();
+    this.shops = new Shops(g, this.ps, this.audio, this.police, this.missions.stats);
+    this.shops.onChange = () => void this.save();
+    this.phone.shops = this.shops;
+    for (const id of s.shops?.owned ?? []) this.shops.owned.add(id);
+    for (const [id, v] of Object.entries(s.shops?.pending ?? {})) this.shops.pending.set(id, v);
+    this.shops.medkits = s.inventory?.medkit ?? 0;
+    g.player.fitness = this.shops.fitness = s.player.fitness ?? 0;
+    if (s.player.tint != null) g.player.setTint(s.player.tint);
     // véhicules possédés
     for (const ov of s.vehicles ?? []) {
       const v = new Vehicle(ov.model as CarModel, ov.color);
@@ -221,15 +232,16 @@ export class Session {
     const g = this.game;
     if (!this.started) return;
     const p = g.player.mount ? g.player.mount.root.position : g.player.position;
+    const door = this.interior?.inside ? this.interior.door : this.shops?.current ? this.shops.current.door : null;
     const s: SaveGame = {
       version: 1, slot: this.mode, mode: this.mode, savedAt: Date.now(), playTime: g.playTime,
-      player: { x: this.interior?.inside ? this.interior.door.x : p.x, y: p.y, z: this.interior?.inside ? this.interior.door.z + 1.5 : p.z, heading: g.player.heading, health: g.player.stats.health, outfit: g.player.outfit },
+      player: { x: door ? door.x : p.x, y: door ? door.y : p.y, z: door ? door.z + 1.5 : p.z, heading: g.player.heading, health: g.player.stats.health, outfit: g.player.outfit, tint: g.player.tint, fitness: g.player.fitness },
       money: { cash: Math.round(g.economy.cash), bank: Math.round(g.economy.bank), transactions: g.economy.transactions.slice(0, 30) },
       clock: { day: g.clock.day, minutes: g.clock.minutes },
       missions: { completed: [...this.missions.completed], current: null, step: 0 },
       vehicles: this.ps.ownedVehicles.filter((v) => v.hasPhysics).map((v) => ({ id: v.ownedId ?? `own_${v.id}`, model: v.model, color: v.paint, x: v.root.position.x, z: v.root.position.z, heading: v.heading, fuel: v.fuel, health: v.health })),
       rides: this.ps.ownedRides.map((r) => ({ kind: r.kind, x: r.root.position.x, z: r.root.position.z, heading: r.heading, fuel: r.fuel, health: r.health })),
-      stats: { ...this.missions.stats }, properties: [...this.phone.owned], inventory: {}, photos: this.phone.photos.length,
+      stats: { ...this.missions.stats }, properties: [...this.phone.owned], inventory: { medkit: this.shops?.medkits ?? 0 }, shops: { owned: [...(this.shops?.owned ?? [])], pending: Object.fromEntries(this.shops?.pending ?? []) }, photos: this.phone.photos.length,
       contactsUnlocked: this.phone.contacts, messages: this.phone.messages.slice(0, 30),
     };
     await SaveStore.save(s);
@@ -285,6 +297,8 @@ export class Session {
     if (g.player.vehicle && this.audio.radioIndex < 0 && !this.radioAuto) { this.radioAuto = true; this.audio.setRadio(Math.floor(Math.random() * 5)); }
     this.updateParked(dt);
     this.updateEvents(dt);
+    this.shops?.update(dt);
+    if (g.input.wasPressed('medkit')) this.shops?.useMedkit();
   }
   private radioAuto = false;
   private matchOn = false;

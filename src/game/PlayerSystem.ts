@@ -336,7 +336,7 @@ export class PlayerSystem implements GameSystem {
       const at = origin.clone().addScaledVector(dir, 0.9);
       const ped = this.peds.nearest(at, 1.3, (x) => x.mood !== 'dead');
       if (ped) {
-        this.peds.hit(ped, 18, p.position);
+        this.peds.hit(ped, 18 * (1 + p.fitness / 100), p.position);
         bus.emit('crime', { kind: 'assault', x: ped.pos.x, z: ped.pos.z, severity: 1 });
         if (ped.cop) bus.emit('crime', { kind: 'copAssault', x: ped.pos.x, z: ped.pos.z, severity: 3 });
       }

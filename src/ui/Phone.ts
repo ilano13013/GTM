@@ -14,6 +14,7 @@ import type { MapView } from './MapView';
 import type { Missions } from '../game/Missions';
 import { EdgeFlag } from '../world/types';
 import { RIDE_SPECS, type RideKind } from '../actors/Ride';
+import type { Shops } from '../game/Shops';
 
 export interface Message { from: string; text: string; t: number; read: boolean }
 export interface Post { author: string; text: string; likes: number; t: number; img?: string }
@@ -39,6 +40,7 @@ export class Phone {
   onCall: ((contact: string) => void) | null = null;
   onBuyProperty: ((p: Property) => void) | null = null;
   onBuyRide: ((k: RideKind) => boolean) | null = null;
+  shops: Shops | null = null;
   photographed = new Set<string>();
 
   constructor(private game: Game, private nav: Navigation, private transit: Transit, private ps: PlayerSystem, private audio: AudioSystem, private map: MapView, private missions: () => Missions, parent: HTMLElement) {
@@ -137,6 +139,7 @@ export class Phone {
           ...this.transit.metroStations.map((m) => [`Métro ${m.name}`, m.x, m.z] as [string, number, number]),
           ...(g.world.meta.sites ?? []).map((x) => [`${x.k === 'plage' ? '🏖️' : x.k === 'calanque' ? '🪨' : '🔭'} ${x.name}`, x.x, x.z] as [string, number, number]),
           ...this.properties.filter((p) => this.owned.has(p.id)).map((p) => [`🏠 ${p.name}`, p.x, p.z] as [string, number, number]),
+          ...(this.shops?.list ?? []).map((s) => [`🛍️ ${s.def.name}`, s.door.x, s.door.z] as [string, number, number]),
         ];
         const f = g.focus;
         const charger = [...g.world.meta.services].filter((x) => x.k === 'charge').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
@@ -195,7 +198,9 @@ export class Phone {
       }
       case 'estate':
         h(`<ul class="ph-list">${this.properties.map((p) => `<li><span>${p.name}<small>${p.rooms} · ${p.street}</small></span>${this.owned.has(p.id) ? '<em>Acquis</em>' : `<button data-p="${p.id}">${p.price.toLocaleString('fr-FR')} €</button>`}<button data-go="${p.id}">GPS</button></li>`).join('')}</ul>
-          <p class="ph-note">Un bien acheté devient un point de sauvegarde et de réapparition.</p>`);
+          <p class="ph-note">Un bien acheté devient un point de sauvegarde et de réapparition.</p>
+          <h4>Commerces</h4><ul class="ph-list">${(this.shops?.list ?? []).map((s) => `<li><span>${s.def.name}<small>${s.def.street} · ${this.shops!.isOpen(s.def) ? 'ouvert' : 'fermé'} · ${this.shops!.owned.has(s.def.id) ? `à vous — ${Math.round(this.shops!.pending.get(s.def.id) ?? 0)} € en caisse` : `${s.def.price.toLocaleString('fr-FR')} € (sur place)`}</small></span><button data-shop="${s.def.id}">GPS</button></li>`).join('')}</ul>`);
+        btn('button[data-shop]', (el) => { const s = this.shops!.list.find((x) => x.def.id === el.dataset.shop)!; this.nav.setTarget(s.door.x, s.door.z, s.def.name); this.toggle(false); });
         btn('button[data-p]', (el) => {
           const p = this.properties.find((x) => x.id === el.dataset.p)!;
           if (!g.economy.pay(p.price, `Achat : ${p.name}`)) { bus.emit('notify', { text: 'Fonds insuffisants.', kind: 'warn' }); return; }

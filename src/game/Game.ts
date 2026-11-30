@@ -222,7 +222,7 @@ export class Game {
     return Math.hypot(dx, dz);
   }
 
-  groundY = (x: number, z: number): number => (this.indoor ? -1e4 : this.world.heights.height(x, z));
+  groundY = (x: number, z: number): number => (this.indoor ? -600 : this.world.heights.height(x, z));
 
   /** Position de référence du joueur (à pied ou en véhicule). */
   get focus(): THREE.Vector3 {

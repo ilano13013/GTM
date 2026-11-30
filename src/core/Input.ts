@@ -3,7 +3,7 @@
 
 export type Action =
   | 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'jump' | 'crouch' | 'interact' | 'enterVehicle'
-  | 'attack' | 'aim' | 'reload' | 'dodge' | 'camera' | 'phone' | 'map' | 'pause' | 'handbrake' | 'horn'
+  | 'medkit' | 'attack' | 'aim' | 'reload' | 'dodge' | 'camera' | 'phone' | 'map' | 'pause' | 'handbrake' | 'horn'
   | 'lights' | 'indicatorLeft' | 'indicatorRight' | 'radio' | 'weaponNext' | 'lookBack' | 'confirm' | 'cancel';
 
 const KEYMAP: Record<string, Action[]> = {
@@ -16,7 +16,7 @@ const KEYMAP: Record<string, Action[]> = {
   ControlLeft: ['crouch'], KeyC: ['crouch'],
   KeyE: ['interact'], KeyF: ['enterVehicle'],
   KeyR: ['reload'], AltLeft: ['dodge'],
-  KeyV: ['camera'], KeyP: ['phone'], Backquote: ['phone'], KeyM: ['map'],
+  KeyV: ['camera'], KeyP: ['phone'], Backquote: ['phone'], KeyM: ['map'], KeyK: ['medkit'],
   Escape: ['pause', 'cancel'], KeyH: ['horn'], KeyL: ['lights'],
   Comma: ['indicatorLeft'], Period: ['indicatorRight'], KeyN: ['radio'], Tab: ['weaponNext'],
   KeyB: ['lookBack'], Enter: ['confirm'], Backspace: ['cancel'],

@@ -32,6 +32,11 @@ export class Player {
   /** monture courante (voiture, deux-roues ou bateau) */
   get mount(): Mount | null { return this.vehicle ?? this.ride; }
   outfit: CharacterModel = 'm_casual';
+  /** couleur du vêtement principal (null : couleur d'origine) */
+  tint: number | null = null;
+  /** forme physique 0–100 (salle de sport) : endurance et coups */
+  fitness = 0;
+  setTint(c: number | null): void { this.tint = c; this.char.setTint(c); }
   blocking = false;
   dodging = 0;
   attackCooldown = 0;
@@ -78,6 +83,7 @@ export class Player {
     this.char.groundAt = old.groundAt;
     this.outfit = model;
     old.dispose();
+    if (this.tint !== null) this.char.setTint(this.tint);
     scene.add(this.char.root);
     this.syncVisual();
   }
@@ -147,7 +153,7 @@ export class Player {
     if (!input.usingGamepad && mag > 0 && !this.sprinting && !this.crouching && !this.swimming && !this.aiming && !this.blocking) speed = 3.4;
     if (this.dodging > 0) speed = 0;
     // endurance
-    if (this.sprinting || (this.swimming && mag > 0)) this.stats.stamina = Math.max(0, this.stats.stamina - dt * (this.swimming ? 6 : 11));
+    if (this.sprinting || (this.swimming && mag > 0)) this.stats.stamina = Math.max(0, this.stats.stamina - dt * (this.swimming ? 6 : 11) * (1 - this.fitness / 200));
     else this.stats.stamina = Math.min(100, this.stats.stamina + dt * 14);
 
     const targetVX = dl > 1e-3 ? (dirX / dl) * speed * Math.min(1, mag) : 0;

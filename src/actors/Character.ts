@@ -231,6 +231,33 @@ export class Character {
 
   showHead(v: boolean): void { for (const h of this.headMeshes) h.visible = v; }
 
+  private tintMats: THREE.MeshStandardMaterial[] | null = null;
+  private tintOrig: THREE.Color[] = [];
+  /** Teinte le vêtement principal (premier matériau qui n'est ni peau, ni yeux, ni cheveux). */
+  setTint(c: number | null): void {
+    if (!this.tintMats) {
+      this.tintMats = [];
+      const seen = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+      let target: string | null = null;
+      this.model.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        const out = mats.map((mat) => {
+          const name = mat.name;
+          if (/skin|eye|hair|brow|white|black/i.test(name)) return mat;
+          if (target === null) target = name;
+          if (name !== target) return mat;
+          let cl = seen.get(mat);
+          if (!cl) { cl = (mat as THREE.MeshStandardMaterial).clone(); seen.set(mat, cl); this.tintMats!.push(cl); this.tintOrig.push(cl.color.clone()); }
+          return cl;
+        });
+        m.material = Array.isArray(m.material) ? out : out[0];
+      });
+    }
+    this.tintMats.forEach((m, i) => { if (c === null) m.color.copy(this.tintOrig[i]); else m.color.set(c).multiplyScalar(0.55); });
+  }
+
   dispose(): void {
     this.mixer.stopAllAction();
     this.root.removeFromParent();

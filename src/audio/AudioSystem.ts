@@ -18,6 +18,8 @@ export class AudioSystem implements GameSystem {
   private amb: Record<string, { gain: GainNode; filt?: BiquadFilterNode }> = {};
   radio: RadioStation | null = null;
   radioIndex = -1;
+  /** Musique d'ambiance forcée hors véhicule (bar, boîte de nuit). */
+  forceRadio = false;
   private nextGull = 3;
   private nextCityHorn = 6;
   /** contexte de quartier fourni par la session (identité sonore) */
@@ -165,7 +167,7 @@ export class AudioSystem implements GameSystem {
       this.nextCityHorn -= dt;
       if (this.nextCityHorn < 0) { this.nextCityHorn = 8 + Math.random() * 20; if (day > 0.2) this.distantHorn(); }
     }
-    this.radio?.update(this.ctx, !!v && !paused);
+    this.radio?.update(this.ctx, (!!v || this.forceRadio) && !paused);
   }
 
   private seaCache = { x: 1e9, z: 1e9, v: 0 };
