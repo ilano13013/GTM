@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.4.1 — 30 novembre 2026 — Compléments de la phase 4
+- Football 3 contre 3 : terrains sur des zones plates détectées dans le relief réel (plage du Prado, esplanade du J4, parc Borély), ballon physique Rapier, buts, IA (gardien, porteur, soutien), tir, passe, dribble, score et chronomètre.
+- Ragdoll du joueur à sa mort (caméra qui suit le corps) ; limites articulaires des ragdolls (charnières pour genoux et coudes, cônes ailleurs).
+- Deux-roues physiques : corps rigide Rapier, contrôleur à rayons sur deux roues (suspensions, adhérence), roulis stabilisé vers l'inclinaison de virage ; nouveaux modèles détaillés.
+- Intérieurs des commerces aux dimensions du rez-de-chaussée réel (emprise IGN), devantures sur la façade réelle.
+- Habitants persistants : noms, métiers, domicile, travail, loisirs, emploi du temps quotidien déterministe, mémoire sauvegardée.
+- Bus : face arrière détaillée, portes, rétroviseurs, plaque et publicité fictives.
+- Correctif : l'animation du joueur n'était plus mise à jour après sa mort.
+- 45 tests.
+
 ## 0.4.0 — 30 novembre 2026 — Phase 4 « Monde vivant »
 - Deux-roues et bateaux conduisibles : scooter, moto, vélo garés le long des rues ; pointus et semi-rigides au mouillage dans 7 ports réels (Vieux-Port, Vallon des Auffes, Pointe-Rouge, Goudes, Estaque, Frioul, Madrague) ; achat dans AutoPhocée, sauvegarde. Interface `Mount` commune voiture / deux-roues / bateau.
 - 6 commerces fictifs dans de vraies rues (rue du Panier, quai de Rive-Neuve, Canebière, Prado, rue Saint-Ferréol, cours Julien) : intérieurs, personnel, horaires, achats (nourriture, trousses de soins, canne à pêche, tenues et teintures), braquage de caisse, rachat et recettes quotidiennes selon météo et jour.

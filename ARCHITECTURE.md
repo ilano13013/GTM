@@ -83,3 +83,5 @@ Aucune infrastructure réseau n'est déployée (coût nul) ; le multijoueur rel�
 - `src/game/Shops.ts` : commerces (intérieurs hors du monde visible à y = −600, horaires, achats, braquage, gestion).
 - `src/game/Routines.ts` : scènes de vie (terrasses, plages, chantiers) et destinations des piétons.
 - `src/game/Activities.ts` : pétanque et pêche ; chauffeur de bus dans `Missions.ts` (`job_bus`).
+- `src/game/Football.ts` : terrains, ballon Rapier, IA de match.
+- `src/game/Residents.ts` : habitants déterministes par cellule, emplois du temps, mémoire sauvegardée.

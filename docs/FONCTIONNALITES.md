@@ -34,7 +34,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Couverture | ✅ | touche G contre un mur ou un véhicule : accroupi, déplacement le long de l'abri, visée au-dessus d'un abri bas ; les tirs de la police tiennent compte de l'occlusion |
 | Animations fluides et transitions | ✅ | 34 animations UAL retargetées, mélange synchronisé |
 | IK des jambes (pieds sur le relief) | 🟡 | IK analytique à deux os ; mains non contraintes |
-| Ragdoll | 🟡 | piétons tués : ragdoll Rapier à 11 segments articulés (articulations sphériques sans limites angulaires) ; le joueur garde une animation de chute |
+| Ragdoll | ✅ | piétons tués et joueur : ragdoll Rapier à 11 segments ; limites articulaires (charnières orientées pour genoux et coudes, cônes pour tête, buste, épaules, hanches) ; la caméra suit le corps |
 | Entrer / sortir des véhicules, conduire | ✅ | |
 | Téléphone, PNJ, commerces, s'asseoir, manger, s'habiller | ✅ | 6 commerces avec intérieur ; trousse de soins (K) ; danser en boîte ; « s'asseoir » sur commande seulement pour les PNJ |
 | Personnalisation | 🟡 | 11 tenues et 7 teintures à l'Atelier Saint-Ferréol ; pas d'éditeur de visage |
@@ -44,7 +44,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Fonction | État | Détails |
 | --- | --- | --- |
 | 13 modèles (citadine, berline, sport, SUV, luxe, utilitaires, camion, taxi, secours, police) | ✅ | modèles Kenney, marques fictives |
-| Scooters, motos, vélos, bateaux conduisibles | ✅ | scooter, moto, vélo garés dans les rues ; pointus et semi-rigides au mouillage dans 7 vrais ports ; achat AutoPhocée, sauvegarde. Modèles procéduraux simples, physique arcade (pas de suspension Rapier pour les deux-roues) |
+| Scooters, motos, vélos, bateaux conduisibles | ✅ | deux-roues : corps rigide Rapier sur 2 roues à suspensions, propulsion arrière, roulis stabilisé vers l'inclinaison de virage ; modèles détaillés (scooter carrossé, roadster bicylindre à cadre treillis, vélo à rayons et pédalier animé) ; bateaux (7 vrais ports) en physique arcade de flottaison |
 | Physique : accélération, frein, marche arrière, frein à main, suspensions, adhérence | ✅ | 6 tests Rapier |
 | Phares, feux stop, clignotants, klaxon, sirènes | ✅ | |
 | Bruit moteur | ✅ | synthétisé selon le régime |
@@ -65,7 +65,8 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Embouteillages | 🟡 | émergent de la densité ; pas d'événement scripté |
 | Piétons : trottoirs, traversées, pauses, discussions | ✅ | |
 | Réactions : véhicules, crimes, coups, météo | ✅ | fuite, esquive, riposte (12 %), moins nombreux sous la pluie |
-| Routines quotidiennes (travail, courses, plage) | ✅ | terrasses de 9 vraies places aux heures des repas, plages selon saison et météo, chantiers en semaine, trajets vers le métro (heures de pointe) et les commerces ouverts ; pas d'emploi du temps individuel suivi d'un jour à l'autre |
+| Routines quotidiennes (travail, courses, plage) | ✅ | terrasses de 9 vraies places, plages selon saison et météo, chantiers en semaine, trajets vers le métro et les commerces |
+| Habitants à emploi du temps individuel | ✅ | 5 résidents fictifs par cellule de 300 m, générés de façon déterministe (nom, métier, domicile, travail, loisirs) ; on les retrouve aux mêmes endroits aux mêmes heures chaque jour ; mémoire sauvegardée (rencontre, blessure → convalescence, décès) ; dialogues personnalisés ; habitants rencontrés dans le GPS |
 | Dialogues en français | ✅ | répliques originales, expressions marseillaises |
 | Identité sonore des quartiers | 🟡 | port (cornes de navires, mouettes, vagues), gare Saint-Charles (trains), marché de Noailles (brouhaha), Vélodrome (foule) ; identité architecturale : verre à Euroméditerranée, enduits au Panier, pierre des monuments |
 
@@ -109,8 +110,8 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Emplois : VTC, livraison de repas, défi chronométré | ✅ vérifiés de bout en bout |
 | Carnet photo des monuments | ✅ |
 | Pétanque (4 places réelles), pêche (quais et rochers), musculation, navigation en bateau, chauffeur de bus (ligne RTM réelle), gestion de commerces | ✅ vérifiés par scénario automatisé |
-| Football | ❌ |
-| 6 commerces jouables (boulangerie, bar, supérette, salle de sport, vêtements, boîte de nuit) : intérieurs, horaires, achats, braquage, rachat, recettes quotidiennes | ✅ | enseignes fictives dans de vraies rues ; intérieurs génériques (pas l'intérieur réel d'un commerce) |
+| Football 3 contre 3 | ✅ | plage du Prado, esplanade du J4, parc Borély (zones plates détectées dans le relief réel) ; ballon physique, IA simple (gardien, porteur, soutien) |
+| 6 commerces jouables (boulangerie, bar, supérette, salle de sport, vêtements, boîte de nuit) : intérieurs, horaires, achats, braquage, rachat, recettes quotidiennes | ✅ | enseignes fictives dans de vraies rues ; devanture posée sur la façade du vrai bâtiment IGN ; salle aux dimensions de son emprise réelle (bornée à 8–16 × 9–18 m). L'aménagement intérieur reste inventé : aucune donnée publique ne décrit l'intérieur des commerces |
 
 ## Économie et sauvegarde
 

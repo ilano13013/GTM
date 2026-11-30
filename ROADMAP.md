@@ -23,11 +23,12 @@ Reste de la phase :
 ## Phase 4 — Monde vivant ✅ (version 0.4.0)
 Fait : deux-roues et bateaux, 6 commerces jouables et leur gestion, routines des habitants, couverture, ragdoll des piétons, teintures de vêtements, pétanque, pêche, musculation, chauffeur de bus.
 
-Reste de la phase :
-- Football (non commencé).
-- Ragdoll du joueur et limites angulaires des articulations.
-- Deux-roues sans suspension physique (conduite arcade) ; modèles procéduraux simples.
-- Intérieurs génériques (pas d'intérieurs réels), emplois du temps individuels des PNJ non persistants.
+Complément (version 0.4.1) : football 3 contre 3, ragdoll du joueur et limites articulaires, deux-roues physiques (Rapier) aux modèles détaillés, intérieurs dimensionnés sur les bâtiments IGN réels avec devantures, habitants à emploi du temps persistant, bus détaillés.
+
+Limites connues :
+- Aménagement intérieur des commerces inventé (aucune donnée publique ne décrit l'intérieur des commerces réels).
+- Bateaux en physique arcade (pas de simulation hydrodynamique).
+- Habitants : 5 par cellule de 300 m, trajets approximés (interpolation puis marche sur le graphe piéton).
 
 ## Phase 5 — Mode histoire complet
 40 missions principales, 30 secondaires, choix et fins (`docs/HISTOIRE.md`).
