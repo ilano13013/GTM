@@ -16,13 +16,13 @@ from collections import Counter
 
 from pyproj import Geod, Transformer
 
-from config import LOCAL_PROJ, OUT, ROOT, ZONES
+from config import LOCAL_PROJ, OUT, ROOT, ZONES, read_json
 
 zone = sys.argv[1] if len(sys.argv) > 1 else "phase1"
 D = OUT / zone
-world = json.loads((D / "world.json").read_text())
-graph = json.loads((D / "graph.json").read_text())
-transit = json.loads((D / "transit.json").read_text())
+world = read_json(D / "world.json")
+graph = read_json(D / "graph.json")
+transit = read_json(D / "transit.json")
 geod = Geod(ellps="GRS80")
 inv = Transformer.from_crs(LOCAL_PROJ, "EPSG:4326", always_xy=True)
 
@@ -41,8 +41,8 @@ for a, b in [("notre_dame_garde", "saint_charles"), ("mucem", "reformes"), ("pha
 # ---- bâtiments
 styles = Counter()
 nb = 0
-for f in (D / "chunks").glob("*.json"):
-    c = json.loads(f.read_text())
+for f in (D / "chunks").glob("*.json.gz"):
+    c = read_json(f)
     for b in c.get("b", []):
         styles[b["s"]] += 1
         nb += 1

@@ -11,7 +11,7 @@ const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle
 const vp = process.env.VP ? process.env.VP.split('x').map(Number) : [1280, 720];
 const page = await browser.newPage({ viewport: { width: vp[0], height: vp[1] } });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(`[error] ${m.text()}`); });
+page.on('console', (m) => { if (m.type() === 'error' || /Chunk/.test(m.text())) errors.push(`[error] ${m.text()}`); });
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
 for (const s of steps) {
   if (s.goto) await page.goto(s.goto);

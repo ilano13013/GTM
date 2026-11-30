@@ -1,6 +1,7 @@
 // Web Worker : télécharge et construit la géométrie d'un chunk hors du fil principal (pas d'à-coups).
 import { buildChunk, type ChunkGeometry, type GeoArrays } from './ChunkBuilder';
 import type { ChunkData } from './types';
+import { fetchJson } from '../core/fetchJson';
 
 function transferables(g: ChunkGeometry): Transferable[] {
   const out: Transferable[] = [g.heights.buffer, g.trees.buffer, g.lamps.buffer,
@@ -18,9 +19,7 @@ function transferables(g: ChunkGeometry): Transferable[] {
 self.onmessage = async (e: MessageEvent<{ id: number; url: string }>) => {
   const { id, url } = e.data;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`${r.status}`);
-    const data = (await r.json()) as ChunkData;
+    const data = await fetchJson<ChunkData>(url);
     const g = buildChunk(data);
     (self as unknown as Worker).postMessage({ id, ok: true, geo: g }, transferables(g));
   } catch (err) {

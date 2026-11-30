@@ -36,7 +36,7 @@ ZONES = {
     },
     # Emprise de la commune de Marseille (16 arrondissements, ~240 km²).
     "marseille": {
-        "bbox": (5.2280, 43.1690, 5.5330, 43.3920),
+        "bbox": (5.2280, 43.1690, 5.5330, 43.3920),  # emprise de la commune (contour : commune.geojson, INSEE 13055)
         "label": "Commune de Marseille (16 arrondissements)",
     },
 }
@@ -61,3 +61,28 @@ IGN_LAYERS = [
     "arrondissement_municipal",
     "limite_terre_mer",
 ]
+
+
+def read_json(path):
+    """Lit un JSON éventuellement compressé (path ou path + '.gz')."""
+    import gzip
+    import json
+    from pathlib import Path
+    path = Path(path)
+    gz = path if path.suffix == ".gz" else path.with_name(path.name + ".gz")
+    if gz.exists():
+        return json.loads(gzip.decompress(gz.read_bytes()))
+    return json.loads(path.read_text())
+
+
+def write_json_gz(path, obj):
+    import gzip
+    import json
+    from pathlib import Path
+    path = Path(path)
+    gz = path if path.suffix == ".gz" else path.with_name(path.name + ".gz")
+    gz.write_bytes(gzip.compress(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode(), 7, mtime=0))
+    plain = gz.with_suffix("")
+    if plain.exists():
+        plain.unlink()
+    return gz

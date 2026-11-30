@@ -66,7 +66,7 @@ export class Environment {
     scene.fog = this.fog;
 
     // mer : grand plan au niveau 0,2 m NGF (niveau moyen à Marseille, marégraphe de référence du NGF)
-    const wg = new THREE.PlaneGeometry(30000, 30000, 1, 1).rotateX(-Math.PI / 2);
+    const wg = new THREE.PlaneGeometry(30000, 30000, 200, 200).rotateX(-Math.PI / 2); // subdivisé : précision de profondeur près de la caméra
     this.water = new THREE.Mesh(wg, mats.water);
     this.water.position.y = 0.2;
     this.water.receiveShadow = true;
@@ -76,7 +76,8 @@ export class Environment {
     // relief lointain (grille IGN de 8 m) pour l'horizon au-delà des chunks chargés
     const c = world.meta.coarse;
     const data = decodeInt16(c.data);
-    const step = 2;
+    // pas adaptatif : ≤ ~250 000 sommets pour l'horizon, quelle que soit l'emprise
+    const step = Math.max(2, Math.ceil(Math.sqrt((c.w * c.h) / 250000)));
     const w = Math.floor((c.w - 1) / step) + 1, h = Math.floor((c.h - 1) / step) + 1;
     const pos = new Float32Array(w * h * 3);
     for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) {

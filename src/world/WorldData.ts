@@ -1,9 +1,13 @@
 // Chargement des données préparées (public/data/<zone>/) : aucune API publique n'est sollicitée en jeu.
 import { decodeInt16, Heightfield } from './Heightfield';
 import { RoadGraph } from './RoadGraph';
+import { fetchJson } from '../core/fetchJson';
 import type { ChunkData, GraphData, TransitData, WorldMeta } from './types';
 
-export interface MapMeta { minX: number; minZ: number; pxPerM: number; w: number; h: number; file?: string }
+export interface MapMeta {
+  minX: number; minZ: number; tilePx: number; tilePxPerM: number; tiles: [number, number][];
+  overview: string; overviewPxPerM: number; w: number; h: number;
+}
 
 export class WorldData {
   meta!: WorldMeta;
@@ -20,11 +24,7 @@ export class WorldData {
   }
 
   async load(progress: (p: number, label: string) => void): Promise<void> {
-    const get = async <T>(f: string): Promise<T> => {
-      const r = await fetch(this.base + f);
-      if (!r.ok) throw new Error(`Données manquantes : ${f} (${r.status})`);
-      return r.json() as Promise<T>;
-    };
+    const get = <T>(f: string): Promise<T> => fetchJson<T>(this.base + f);
     progress(0.05, 'Relief et métadonnées de Marseille (IGN)…');
     this.meta = await get<WorldMeta>('world.json');
     const c = this.meta.coarse;
@@ -34,25 +34,44 @@ export class WorldData {
     progress(0.45, 'Réseau RTM (GTFS)…');
     this.transit = await get<TransitData>('transit.json');
     progress(0.55, 'Carte…');
-    this.mapMeta = await get<MapMeta>('map.json');
-    this.mapImage = await new Promise<HTMLImageElement>((res, rej) => {
-      const img = new Image();
-      img.onload = () => res(img);
-      img.onerror = () => rej(new Error('carte introuvable'));
-      img.src = this.base + (this.mapMeta.file ?? 'map.png');
-    });
+    const mr = await fetch(this.base + 'map.json');
+    this.mapMeta = (await mr.json()) as MapMeta;
+    this.mapImage = await this.loadImage(this.mapMeta.overview);
     for (const s of this.meta.sea) this.seaPolys.push(new Float32Array(s.p.map((v) => v / 10)));
   }
 
-  async loadChunk(i: number, j: number): Promise<ChunkData | null> {
-    const r = await fetch(`${this.base}chunks/${i}_${j}.json`);
-    if (!r.ok) return null;
-    return r.json() as Promise<ChunkData>;
+  loadImage(file: string): Promise<HTMLImageElement> {
+    return new Promise<HTMLImageElement>((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error(`image introuvable : ${file}`));
+      img.src = this.base + file;
+    });
   }
 
+  /** Tuiles de carte (chargées à la demande, mises en cache). */
+  private tileCache = new Map<string, HTMLImageElement | null>();
+  private tileSet: Set<string> | null = null;
+  mapTile(tx: number, tz: number): HTMLImageElement | null {
+    if (!this.tileSet) this.tileSet = new Set(this.mapMeta.tiles.map(([a, b]) => `${a}_${b}`));
+    const k = `${tx}_${tz}`;
+    if (!this.tileSet.has(k)) return null;
+    if (!this.tileCache.has(k)) {
+      this.tileCache.set(k, null);
+      this.loadImage(`map/tiles/${k}.webp`).then((img) => this.tileCache.set(k, img)).catch(() => undefined);
+    }
+    return this.tileCache.get(k) ?? null;
+  }
+
+  async loadChunk(i: number, j: number): Promise<ChunkData | null> {
+    try { return await fetchJson<ChunkData>(`${this.base}chunks/${i}_${j}.json.gz`); } catch { return null; }
+  }
+
+  private chunkSet: Set<string> | null = null;
+  /** Le chunk existe-t-il (zones irrégulières : seuls les carrés utiles de la commune sont générés) ? */
   chunkExists(i: number, j: number): boolean {
-    const [i0, i1, j0, j1] = this.meta.chunkRange;
-    return i >= i0 && i <= i1 && j >= j0 && j <= j1;
+    if (!this.chunkSet) this.chunkSet = new Set(this.meta.chunks.map(([a, b]) => `${a}_${b}`));
+    return this.chunkSet.has(`${i}_${j}`);
   }
 
   inBounds(x: number, z: number, margin = 0): boolean {

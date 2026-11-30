@@ -76,7 +76,7 @@ export class MapView {
   private zoomAt(px: number, py: number, f: number): void {
     const wx = this.view.x + (px - this.big.width / 2) / this.view.scale;
     const wz = this.view.z + (py - this.big.height / 2) / this.view.scale;
-    this.view.scale = Math.max(0.12, Math.min(6, this.view.scale * f));
+    this.view.scale = Math.max(0.03, Math.min(6, this.view.scale * f));
     this.view.x = wx - (px - this.big.width / 2) / this.view.scale;
     this.view.z = wz - (py - this.big.height / 2) / this.view.scale;
   }
@@ -92,9 +92,37 @@ export class MapView {
     }
   }
 
+  /** Repère de dessin de la carte : mètres depuis l'angle nord-ouest de la zone. */
   private worldToMap(x: number, z: number): [number, number] {
     const m = this.game.world.mapMeta;
-    return [(x - m.minX) * m.pxPerM, (z - m.minZ) * m.pxPerM];
+    return [x - m.minX, z - m.minZ];
+  }
+
+  /**
+   * Dessine le fond de carte (repère courant en mètres, origine décalée de (ox, oz)) autour d'un point.
+   * Tuiles détaillées au zoom rapproché, vue d'ensemble au zoom éloigné.
+   */
+  private drawBase(c: CanvasRenderingContext2D, ox: number, oz: number, cx: number, cz: number, radius: number, pxPerM: number): void {
+    const m = this.game.world.mapMeta;
+    if (pxPerM < 0.12) {
+      const img = this.game.world.mapImage;
+      c.drawImage(img, -ox, -oz, img.width / m.overviewPxPerM, img.height / m.overviewPxPerM);
+      return;
+    }
+    const TM = m.tilePx / m.tilePxPerM;
+    const t0x = Math.floor((cx - radius) / TM), t1x = Math.floor((cx + radius) / TM);
+    const t0z = Math.floor((cz - radius) / TM), t1z = Math.floor((cz + radius) / TM);
+    for (let tx = t0x; tx <= t1x; tx++) for (let tz = t0z; tz <= t1z; tz++) {
+      const img = this.game.world.mapTile(tx, tz);
+      if (img) c.drawImage(img, tx * TM - ox, tz * TM - oz, TM + 0.5, TM + 0.5);
+      else {
+        // tuile en cours de chargement : vue d'ensemble en attendant
+        const ov = this.game.world.mapImage;
+        const k = 1 / m.overviewPxPerM;
+        c.drawImage(ov, tx * TM * m.overviewPxPerM, tz * TM * m.overviewPxPerM, TM * m.overviewPxPerM, TM * m.overviewPxPerM, tx * TM - ox, tz * TM - oz, TM, TM);
+        void k;
+      }
+    }
   }
 
   draw(): void {
@@ -109,7 +137,7 @@ export class MapView {
     const f = g.focus;
     const yaw = g.rig.yaw;
     const speed = g.player.vehicle?.speed ?? 0;
-    const scale = (1.25 - Math.min(0.6, speed / 40)) / this.game.world.mapMeta.pxPerM; // zoom arrière en voiture
+    const scale = 1.25 - Math.min(0.6, speed / 40); // px d'écran par mètre : zoom arrière en voiture
     c.save();
     c.clearRect(0, 0, W, W);
     c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 4, 0, Math.PI * 2); c.clip();
@@ -118,7 +146,7 @@ export class MapView {
     c.rotate(yaw);
     c.scale(scale, scale);
     const [mx, mz] = this.worldToMap(f.x, f.z);
-    c.drawImage(this.game.world.mapImage, -mx, -mz);
+    this.drawBase(c, mx, mz, mx, mz, (W / 2) / scale * 1.42, scale);
     // itinéraire GPS
     const toLocal = (x: number, z: number): [number, number] => { const [a, b] = this.worldToMap(x, z); return [a - mx, b - mz]; };
     if (this.nav.route) {
@@ -132,7 +160,7 @@ export class MapView {
     if (this.police.level > 0) {
       const [a, b] = toLocal(this.police.lastSeen.x, this.police.lastSeen.z);
       c.fillStyle = `rgba(80,140,255,${0.12 + 0.08 * Math.sin(g.time * 6)})`;
-      c.beginPath(); c.arc(a, b, this.police.searchRadius * this.game.world.mapMeta.pxPerM, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(a, b, this.police.searchRadius, 0, Math.PI * 2); c.fill();
       for (const u of this.police.units) {
         const [ux, uz] = toLocal(u.car.pos.x, u.car.pos.z);
         c.fillStyle = Math.floor(g.time * 4) % 2 ? '#e04a3a' : '#2f6de1';
@@ -189,10 +217,9 @@ export class MapView {
     const [mx, mz] = this.worldToMap(this.view.x, this.view.z);
     c.save();
     c.translate(W / 2, H / 2);
-    const ppm = g.world.mapMeta.pxPerM;
-    c.scale(s / ppm, s / ppm);
+    c.scale(s, s);
     c.imageSmoothingEnabled = s < 2;
-    c.drawImage(g.world.mapImage, -mx, -mz);
+    this.drawBase(c, mx, mz, mx, mz, Math.hypot(W, H) / 2 / s, s);
     c.restore();
     const P = (x: number, z: number): [number, number] => [W / 2 + (x - this.view.x) * s, H / 2 + (z - this.view.z) * s];
     // itinéraire

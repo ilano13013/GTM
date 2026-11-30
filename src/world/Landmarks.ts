@@ -163,6 +163,8 @@ export class Landmarks {
       this.group.add(tower, top);
     }
     // ---------------------------------------------------------------- îles au large (silhouettes approximatives hors zone de données)
+    const [ifx, ifz] = lonLatToLocal(5.3253, 43.2798);
+    if (this.world.chunkExists(Math.floor(ifx / 200), Math.floor(ifz / 200))) { this.scene.add(this.group); return; }
     const rock = new THREE.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 0.95, map: this.mats.textures.rock });
     const island = (lon: number, lat: number, sx: number, sz: number, h: number, rot: number, seed: number) => {
       const [x, z] = lonLatToLocal(lon, lat);

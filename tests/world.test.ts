@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
+const readJ = (f: string) => JSON.parse(zlib.gunzipSync(fs.readFileSync(f.endsWith('.gz') ? f : f + '.gz')).toString('utf8'));
 import { RoadGraph } from '../src/world/RoadGraph';
 import { buildChunk, offsetRing } from '../src/world/ChunkBuilder';
 import { gridHeight, decodeInt16 } from '../src/world/Heightfield';
@@ -8,10 +10,10 @@ import type { ChunkData, GraphData, WorldMeta, TransitData } from '../src/world/
 import { EdgeFlag } from '../src/world/types';
 
 const D = path.resolve(__dirname, '../public/data/centre');
-const world = JSON.parse(fs.readFileSync(path.join(D, 'world.json'), 'utf8')) as WorldMeta;
-const graphData = JSON.parse(fs.readFileSync(path.join(D, 'graph.json'), 'utf8')) as GraphData;
+const world = readJ(path.join(D, 'world.json')) as WorldMeta;
+const graphData = readJ(path.join(D, 'graph.json')) as GraphData;
 const graph = new RoadGraph(graphData);
-const transit = JSON.parse(fs.readFileSync(path.join(D, 'transit.json'), 'utf8')) as TransitData;
+const transit = readJ(path.join(D, 'transit.json')) as TransitData;
 
 // Repère local : Transverse Mercator centré sur 43.29510 N, 5.37400 E (échelle 1).
 // Conversion approchée WGS84 -> local pour les vérifications (erreur < 0,5 m dans la zone).
@@ -127,7 +129,7 @@ describe('graphe routier', () => {
 });
 
 describe('chunks', () => {
-  const chunk = JSON.parse(fs.readFileSync(path.join(D, 'chunks/0_-1.json'), 'utf8')) as ChunkData;
+  const chunk = readJ(path.join(D, 'chunks/0_-1.json')) as ChunkData;
   it('génère des géométries cohérentes', () => {
     const g = buildChunk(chunk);
     expect(g.terrain.position.length).toBe(101 * 101 * 3);
@@ -222,8 +224,8 @@ describe('phase 2 : centre-ville élargi', () => {
     const v = lm('velodrome');
     expect(v.len!).toBeGreaterThan(200);
     let found = false;
-    for (const f of fs.readdirSync(path.join(D, 'chunks'))) {
-      const c = JSON.parse(fs.readFileSync(path.join(D, 'chunks', f), 'utf8')) as ChunkData;
+    for (const f of fs.readdirSync(path.join(D, 'chunks')).filter((x) => x.endsWith('.gz'))) {
+      const c = readJ(path.join(D, 'chunks', f)) as ChunkData;
       for (const bb of c.b ?? []) if (bb.s === 'velodrome' && bb.hl?.length) found = true;
       if (found) break;
     }

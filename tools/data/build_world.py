@@ -11,6 +11,7 @@ Toutes les géométries sont projetées dans le repère local (voir config.py).
 Coordonnées stockées en décimètres entiers (précision 10 cm).
 """
 import base64
+import gzip
 import json
 import math
 import sys
@@ -19,6 +20,7 @@ from collections import defaultdict
 
 import numpy as np
 from pyproj import Transformer
+import shapely
 from shapely import prepared
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
 from shapely.ops import polygonize, transform, unary_union
@@ -36,6 +38,7 @@ local_to_l93 = Transformer.from_crs(LOCAL_PROJ, "EPSG:2154", always_xy=True)
 # ---------------------------------------------------------------- relief
 dem = np.load(RAW / "dem" / f"{ZONE}.npz")
 DEM_Z = dem["z"].astype(np.float32)
+DEM_Z[DEM_Z < -1000] = -10.0  # hors couverture RGE ALTI (large) : fond marin
 DEM_X0 = float(dem["x0"])
 DEM_Y1 = float(dem["y1"])
 DEM_RES = float(dem["res"])
@@ -95,6 +98,20 @@ CJ0, CJ1 = math.floor(-maxy / CHUNK_SIZE), math.ceil(-miny / CHUNK_SIZE) - 1
 print(f"Zone {ZONE} : {maxx - minx:.0f} m x {maxy - miny:.0f} m, chunks i {CI0}..{CI1}, j {CJ0}..{CJ1}")
 
 chunks = defaultdict(lambda: defaultdict(list))
+
+# Contour de découpage : la commune officielle (INSEE 13055) pour la zone « marseille », sinon le rectangle.
+COMMUNE_FILE = SRC / "commune.geojson"
+if ZONE == "marseille" and COMMUNE_FILE.exists():
+    CLIP = proj_geom(shape(json.loads(COMMUNE_FILE.read_text())["features"][0]["geometry"])).buffer(120)
+    print(f"Découpage au contour communal : {CLIP.area / 1e6:.1f} km² (marge 120 m)")
+else:
+    CLIP = WORLD
+CLIP_PREP = prepared.prep(CLIP)
+BIG = ZONE == "marseille"
+
+
+def in_clip(x, y):
+    return CLIP_PREP.contains(Point(x, y))
 
 
 def chunk_of(x, yn):
@@ -212,6 +229,8 @@ for f in bfeats:
         else:
             h_src = "IGN"
         c = poly.centroid
+        if not in_clip(c.x, c.y):
+            continue
         base = p.get("altitude_minimale_sol")
         if base is None or base < -50:
             zs = dem_sample([q[0] for q in ext], [q[1] for q in ext])
@@ -375,6 +394,8 @@ for f in road_feats:
     if nature == "Bac ou liaison maritime" or p.get("etat_de_l_objet") != "En service":
         continue
     g = proj_geom(LineString([c[:2] for c in f["geometry"]["coordinates"]]))
+    if not CLIP_PREP.intersects(g):
+        continue
     if g.length < 0.5:
         continue
     coords = list(g.coords)
@@ -526,7 +547,7 @@ building_union_prep = None
 
 def add_area(kind, poly):
     global tree_count
-    for part in polys_of(poly.intersection(WORLD)):
+    for part in polys_of(poly.intersection(CLIP)):
         part = part.simplify(0.5)
         if part.area < 8:
             continue
@@ -557,7 +578,9 @@ for kind, poly in veg_polys:
         dens = 1 / 120.0
     else:
         dens = 1 / 55.0
-    n = int(poly.area * dens)
+    if BIG:
+        dens *= 0.6
+    n = min(int(poly.area * dens), 2500)
     if n == 0:
         continue
     b = poly.bounds
@@ -602,15 +625,23 @@ print(f"Trait de côte : {coast_count} morceaux")
 
 # ---------------------------------------------------------------- relief par chunk
 N = int(CHUNK_SIZE / 2) + 1  # pas de 2 m
+USEFUL = set()
 for ci in range(CI0, CI1 + 1):
     for cj in range(CJ0, CJ1 + 1):
+        if CLIP is WORLD or CLIP_PREP.intersects(box(ci * CHUNK_SIZE, -(cj + 1) * CHUNK_SIZE, (ci + 1) * CHUNK_SIZE, -cj * CHUNK_SIZE)):
+            USEFUL.add((ci, cj))
+print(f"Chunks utiles : {len(USEFUL)}")
+for ci in range(CI0, CI1 + 1):
+    for cj in range(CJ0, CJ1 + 1):
+        if (ci, cj) not in USEFUL:
+            continue
         xs = ci * CHUNK_SIZE + np.arange(N) * 2.0
         zs_ = cj * CHUNK_SIZE + np.arange(N) * 2.0
         XX, ZZ = np.meshgrid(xs, zs_)
         YN = -ZZ
         H = dem_sample(XX.ravel(), YN.ravel()).reshape(N, N)
         # sous la mer : on creuse le fond pour que le plan d'eau (0 m) soit visible
-        flat = np.array([sea_prep.contains(Point(x, y)) for x, y in zip(XX.ravel(), YN.ravel())]).reshape(N, N)
+        flat = shapely.contains_xy(sea, XX.ravel(), YN.ravel()).reshape(N, N)
         H = np.where(flat, np.minimum(H, -0.5) - 4.0, np.maximum(H, 0.45))  # terre : jamais sous le plan d'eau
         q = np.clip(np.round(H * 10), -32000, 32000).astype("<i2")
         ch = chunks[(ci, cj)]
@@ -625,7 +656,7 @@ for f in load("zone_d_activite_ou_d_interet"):
         continue
     g = proj_geom(shape(f["geometry"]))
     c = g.representative_point() if not g.is_empty else None
-    if c is None:
+    if c is None or not in_clip(c.x, c.y):
         continue
     pois.append({"name": p["toponyme"], "cat": p.get("categorie"), "nature": p.get("nature"),
                  "x": round(c.x, 1), "z": round(-c.y, 1)})
@@ -635,6 +666,8 @@ for f in load("equipement_de_transport"):
     nd = p.get("nature_detaillee")
     if nd == "Borne de rechargement électrique" or p.get("nature") in ("Parking", "Station de métro"):
         c = proj_geom(shape(f["geometry"])).representative_point()
+        if not in_clip(c.x, c.y):
+            continue
         kind = "charge" if nd == "Borne de rechargement électrique" else ("metro" if p["nature"] == "Station de métro" else "parking")
         services.append({"k": kind, "name": p.get("toponyme") or p.get("nom_commercial"), "x": round(c.x, 1), "z": round(-c.y, 1),
                          "under": nd == "Parking souterrain"})
@@ -676,26 +709,34 @@ for part in polys_of(sea.intersection(WORLD.buffer(150))):
     sea_out.append({"p": enc_xy(list(part.exterior.coords)[:-1]), "h": holes})
 
 # relief grossier global (8 m) pour le LOD lointain
-step = 8.0
+step = 16.0 if BIG else 8.0
 gx = np.arange(minx, maxx + step, step)
 gy = np.arange(maxy, miny - step, -step)
 GX, GY = np.meshgrid(gx, gy)
 coarse = dem_sample(GX.ravel(), GY.ravel()).reshape(GX.shape)
-cflat = np.array([sea_prep.contains(Point(x, y)) for x, y in zip(GX.ravel(), GY.ravel())]).reshape(GX.shape)
+cflat = shapely.contains_xy(sea, GX.ravel(), GY.ravel()).reshape(GX.shape)
 coarse = np.where(cflat, np.minimum(coarse, -0.5) - 4.0, np.maximum(coarse, 0.45))
 
 # ---------------------------------------------------------------- écriture
 DST.mkdir(parents=True, exist_ok=True)
 (DST / "chunks").mkdir(exist_ok=True)
-for old in (DST / "chunks").glob("*.json"):
+for old in list((DST / "chunks").glob("*.json")) + list((DST / "chunks").glob("*.json.gz")):
     old.unlink()
+
+
+def write_gz(path, obj):
+    """JSON compressé (gzip) : décompressé dans le navigateur par DecompressionStream."""
+    path.write_bytes(gzip.compress(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode(), 7, mtime=0))
+    plain = path.with_suffix("")
+    if plain.exists():
+        plain.unlink()
 chunk_index = []
 for (i, j), ch in sorted(chunks.items()):
-    if not (CI0 <= i <= CI1 and CJ0 <= j <= CJ1):
+    if (i, j) not in USEFUL:
         continue
     data = {"i": i, "j": j, "size": CHUNK_SIZE, "hmN": N}
     data.update(ch)
-    (DST / "chunks" / f"{i}_{j}.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
+    write_gz(DST / "chunks" / f"{i}_{j}.json.gz", data)
     chunk_index.append([i, j, len(ch.get("b", [])), len(ch.get("r", []))])
 
 graph = {
@@ -706,7 +747,7 @@ graph = {
     "format": "edges: [a, b, flags(1 voiture,2 piéton,4 sens unique a->b,8 pont,16 tunnel,32 bus,64 escalier,128 rond-point), "
               "largeur m, voies, vitesse km/h, nom, longueur m, points [x dm, z dm, y cm]*]",
 }
-(DST / "graph.json").write_text(json.dumps(graph, separators=(",", ":"), ensure_ascii=False))
+write_gz(DST / "graph.json.gz", graph)
 
 world = {
     "zone": ZONE, "label": ZONES[ZONE]["label"],
@@ -723,8 +764,8 @@ world = {
     "coarse": {"x0": round(minx, 1), "z0": round(-maxy, 1), "step": step, "w": int(GX.shape[1]), "h": int(GX.shape[0]),
                "data": base64.b64encode(np.clip(np.round(coarse * 10), -32000, 32000).astype("<i2").tobytes()).decode()},
 }
-(DST / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False))
-total = sum(f.stat().st_size for f in DST.rglob("*.json"))
+write_gz(DST / "world.json.gz", world)
+total = sum(f.stat().st_size for f in DST.rglob("*.gz"))
 print(f"Écrit {len(chunk_index)} chunks dans {DST} — {total / 1e6:.1f} Mo")
 for lm in landmarks:
     print(f"  {lm['name']}: {'OK' if lm['matched'] else 'non apparié'} (d={lm['dist']} m, h={lm['height']})")

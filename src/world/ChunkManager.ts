@@ -65,7 +65,7 @@ export class ChunkManager {
       const id = ++this.reqId;
       this.callbacks.set(id, res);
       const w = this.workers[this.nextWorker++ % this.workers.length];
-      w.postMessage({ id, url: new URL(`${this.world.base}chunks/${i}_${j}.json`, location.href).href });
+      w.postMessage({ id, url: new URL(`${this.world.base}chunks/${i}_${j}.json.gz`, location.href).href });
     });
   }
 

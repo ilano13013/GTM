@@ -1,1 +1,1 @@
-{"minX": -2354.5, "minZ": -2544.6, "pxPerM": 0.8, "w": 3896, "h": 4622, "file": "map.webp"}
+{"minX": -2354.5, "minZ": -2544.6, "tilePx": 1024, "tilePxPerM": 0.5, "tiles": [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]], "overview": "map/overview.webp", "overviewPxPerM": 0.0625, "w": 304, "h": 361}

@@ -18,7 +18,7 @@ from collections import defaultdict
 
 from pyproj import Transformer
 
-from config import LOCAL_PROJ, OUT, RAW, ZONES
+from config import LOCAL_PROJ, OUT, RAW, ZONES, write_json_gz
 
 ZONE = sys.argv[1] if len(sys.argv) > 1 else "phase1"
 G = RAW / "gtfs_rtm"
@@ -163,8 +163,7 @@ out = {
     "refDays": {k: str(v) for k, v in REF.items()},
     "routes": out_routes, "stops": out_stops, "patterns": out_patterns,
 }
-dst = OUT / ZONE / "transit.json"
-dst.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+dst = write_json_gz(OUT / ZONE / "transit.json", out)
 print(f"Lignes desservant la zone : {dict(by_type)} ; motifs : {len(out_patterns)} ; arrêts : {len(out_stops)}")
 print(f"Écrit {dst} ({dst.stat().st_size / 1e6:.2f} Mo)")
 print("Lignes :", ", ".join(sorted({r['short'] for r in out_routes.values()}, key=lambda s: (len(s), s))))
