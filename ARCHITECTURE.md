@@ -85,3 +85,10 @@ Aucune infrastructure réseau n'est déployée (coût nul) ; le multijoueur rel�
 - `src/game/Activities.ts` : pétanque et pêche ; chauffeur de bus dans `Missions.ts` (`job_bus`).
 - `src/game/Football.ts` : terrains, ballon Rapier, IA de match.
 - `src/game/Residents.ts` : habitants déterministes par cellule, emplois du temps, mémoire sauvegardée.
+
+## Phase 5 — campagne
+- `src/game/story/Script.ts` : moteur de scénario déclaratif (types d'étapes, exécution, pilote automatique de test, délais recalculés sur l'itinéraire réel).
+- `src/game/story/places.ts` : lieux réels (et établissements fictifs posés sur des rues réelles).
+- `src/game/story/main.ts` (missions 4 à 40, trois finales), `src/game/story/side.ts` (30 secondaires).
+- `Missions.ts` : choix (fenêtre), écran de fin, réputation, marqueurs de départ, sauvegarde de l'état narratif.
+- `tools/qa/story.mjs` : joue toute la campagne dans Chromium (rendu suspendu via `game.headless`) et écrit `docs/RAPPORT_MISSIONS.json`.

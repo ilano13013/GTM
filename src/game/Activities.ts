@@ -210,8 +210,10 @@ export class Activities {
     s.npc?.dispose();
     this.drawGauge(null);
     this.lastResult = { winner, pts };
+    if (winner && !abandon) this.petanqueWins++;
   }
   lastResult: { winner: boolean; pts: number } | null = null;
+  petanqueWins = 0;
 
   private drawGauge(v: number | null): void {
     if (v === null) { if (this.gauge) this.gauge.style.display = 'none'; return; }

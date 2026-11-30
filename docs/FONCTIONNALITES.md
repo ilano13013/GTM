@@ -106,7 +106,11 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | --- | --- |
 | Mission 1 « Retour au Panier » | ✅ vérifiée de bout en bout |
 | Missions 2 « Livraison express » et 3 « Les Goélands » | ✅ vérifiées de bout en bout (la percussion du fuyard est déclenchée par le script de test) ; voiture en fuite : grille les feux, double par la voie opposée |
-| 40 missions principales, 30 secondaires, choix, fins multiples | ❌ conçues dans `docs/HISTOIRE.md`, non implémentées |
+| 40 missions principales (4 actes), 2 choix, 3 fins | ✅ toutes terminées par le pilote automatique (`tools/qa/story.mjs`, rapport `docs/RAPPORT_MISSIONS.json`) ; choix et écran de fin vérifiés à l'écran. Le pilote automatique valide l'enchaînement, pas la difficulté réelle |
+| 30 missions secondaires (Momo, Maman, courses de rue, défis chronométrés, carnet photo, pétanque, pêche, football, régate, enquêtes de Varenne) | ✅ même vérification |
+| Réputation (Gaby, Inès, police, quartier) influençant les dialogues | ✅ | affichée dans l'application Missions |
+| Lancement des missions sur place (marqueurs ◆ sur la carte et E) ou depuis le téléphone, GPS vers le point de départ | ✅ |
+| Temps imposés des courses et livraisons | ✅ | calculés sur l'itinéraire routier réel (≈ 43–50 km/h de moyenne), jamais en dessous de la valeur du scénario |
 | Emplois : VTC, livraison de repas, défi chronométré | ✅ vérifiés de bout en bout |
 | Carnet photo des monuments | ✅ |
 | Pétanque (4 places réelles), pêche (quais et rochers), musculation, navigation en bateau, chauffeur de bus (ligne RTM réelle), gestion de commerces | ✅ vérifiés par scénario automatisé |

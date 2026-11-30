@@ -38,6 +38,10 @@ export interface Ped {
   resident?: import('./Residents').Resident;
   /** arrivé à destination (entré dans un bâtiment) */
   arrived?: boolean;
+  /** adversaire de mission : mis K.O. au lieu d'être tué */
+  nonLethal?: boolean;
+  /** personnage de mission : jamais retiré automatiquement */
+  keep?: boolean;
 }
 
 const MODELS: CharacterModel[] = ['m_casual', 'm_casual2', 'm_beach', 'm_suit', 'm_worker', 'm_punk', 'f_casual', 'f_formal', 'f_suit', 'f_worker', 'f_punk'];
@@ -188,7 +192,7 @@ export class Pedestrians implements GameSystem {
     const ppos = player.position;
     for (const p of [...this.peds]) {
       const dist = p.pos.distanceTo(focus);
-      if (dist > 190 && p.mood !== 'flee') { p.arrived = true; this.remove(p); continue; }
+      if (dist > 190 && p.mood !== 'flee' && !p.keep) { this.remove(p); continue; }
       // niveau de détail de l'animation
       const cd = p.pos.distanceTo(cam);
       p.char.lodSkip = cd > 80 ? 3 : cd > 40 ? 1 : 0;
@@ -222,7 +226,7 @@ export class Pedestrians implements GameSystem {
           if (p.s < 0 || p.s > p.edge.length) this.nextEdge(p);
           this.place(p);
           // arrivé à destination : il entre dans la station ou le commerce
-          if (p.dest && Math.hypot(p.pos.x - p.dest.x, p.pos.z - p.dest.z) < 7 && p.pos.distanceTo(game.camera.position) > 12) { this.remove(p); continue; }
+          if (p.dest && Math.hypot(p.pos.x - p.dest.x, p.pos.z - p.dest.z) < 7 && p.pos.distanceTo(game.camera.position) > 12) { p.arrived = true; this.remove(p); continue; }
           p.char.update(dt, sp);
           if (p.timer < 0 && !rain) {
             const r = Math.random();
@@ -306,7 +310,13 @@ export class Pedestrians implements GameSystem {
   hit(p: Ped, dmg: number, from: THREE.Vector3): void {
     if (p.mood === 'dead') return;
     p.health -= dmg;
-    this.onHit?.(p, p.health <= 0);
+    this.onHit?.(p, p.health <= 0 && !p.nonLethal);
+    if (p.health <= 0 && p.nonLethal) {
+      p.mood = 'down';
+      p.timer = 1e9;
+      p.char.play('Death01', { speed: 1.2, hold: true });
+      return;
+    }
     if (p.health <= 0) {
       p.mood = 'dead';
       p.timer = 25;

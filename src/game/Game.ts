@@ -254,12 +254,15 @@ export class Game {
       const now = performance.now();
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
+      if (this.headless) return; // tests : la simulation avance par simulate(), sans rendu
       this.frame(dt);
     };
     requestAnimationFrame(loop);
   }
 
   stop(): void { this.running = false; }
+  /** tests automatisés : suspend le rendu de la boucle principale */
+  headless = false;
 
   /** Simulation sans rendu (tests automatisés) : n pas de dt secondes. */
   simulate(n: number, dt = 1 / 60): void {

@@ -222,7 +222,17 @@ export class Phone {
       }
       case 'missions': {
         const m = this.missions();
-        h(`<ul class="ph-list">${m.list().map((x) => `<li><span>${x.title}<small>${x.status}</small></span>${x.canStart ? `<button data-s="${x.id}">Lancer</button>` : ''}</li>`).join('')}</ul>${m.active ? `<button class="ph-wide" data-abort="1">Abandonner la mission en cours</button>` : ''}`);
+        const pr = m.progress(), st = m.story;
+        const rep = (k: 'gaby' | 'ines' | 'police' | 'quartier', n: string) => `<span style="margin-right:8px">${n} ${st.rep[k] > 0 ? '+' : ''}${st.rep[k]}</span>`;
+        const all = m.list();
+        const visible = all.filter((x) => x.status !== 'Verrouillée' || x.kind === 'histoire');
+        const nextMain = visible.findIndex((x) => x.kind === 'histoire' && x.status !== 'Terminée ✓');
+        const rows = visible.filter((x, i) => x.kind !== 'histoire' || x.status === 'Terminée ✓' || i === nextMain || x.status === 'En cours');
+        h(`<p class="ph-note">Histoire ${pr.main}/${pr.mainTotal} · Secondaires ${pr.side}/${pr.sideTotal}${st.ending ? ` · Fin : ${({ bonnemere: 'La Bonne Mère', pharenoir: 'Le Phare Noir', large: 'Le large' } as Record<string, string>)[st.ending]}` : ''}</p>
+          <p class="ph-note">Réputation : ${rep('gaby', 'Gaby')}${rep('ines', 'Inès')}${rep('police', 'Police')}${rep('quartier', 'Quartier')}</p>
+          <ul class="ph-list">${rows.map((x) => `<li><span>${x.title}<small>${x.arc ? `${x.arc} · ` : x.kind === 'histoire' ? 'Histoire · ' : ''}${x.status}</small></span>${x.canStart ? `<button data-s="${x.id}">Lancer</button>` : ''}<button data-gs="${x.id}">GPS</button></li>`).join('')}</ul>
+          ${m.active ? `<button class="ph-wide" data-abort="1">Abandonner la mission en cours</button>` : ''}`);
+        btn('button[data-gs]', (el) => { const p = m.startPos.get(el.dataset.gs!); if (p) { this.nav.setTarget(p.x, p.z, m.defs.find((d) => d.id === el.dataset.gs)!.title); this.toggle(false); } });
         btn('button[data-s]', (el) => { this.toggle(false); m.start(el.dataset.s!); });
         btn('[data-abort]', () => { m.fail('Mission abandonnée.'); this.show('missions'); });
         break;
@@ -278,6 +288,9 @@ export class Phone {
     bus.emit('notify', { text: 'Gaby a livré votre véhicule, réparé et rechargé (50 €).', kind: 'money' });
     this.toggle(false);
   }
+
+  /** Photo déclenchée par une mission. */
+  snap(): void { this.takePhoto(); }
 
   private takePhoto(): void {
     const g = this.game;

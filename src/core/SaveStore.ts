@@ -13,6 +13,7 @@ export interface SaveGame {
   money: { cash: number; bank: number; transactions: { t: number; label: string; amount: number }[] };
   clock: { day: number; minutes: number };
   missions: { completed: string[]; current: string | null; step: number };
+  story?: { choices: Record<string, string>; rep: Record<string, number>; ending: string | null };
   vehicles: { id: string; model: string; color: number; x: number; z: number; heading: number; fuel: number; health: number }[];
   rides?: { kind: string; x: number; z: number; heading: number; fuel: number; health: number }[];
   stats: Record<string, number>;

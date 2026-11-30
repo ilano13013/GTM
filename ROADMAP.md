@@ -30,8 +30,13 @@ Limites connues :
 - Bateaux en physique arcade (pas de simulation hydrodynamique).
 - Habitants : 5 par cellule de 300 m, trajets approximés (interpolation puis marche sur le graphe piéton).
 
-## Phase 5 — Mode histoire complet
-40 missions principales, 30 secondaires, choix et fins (`docs/HISTOIRE.md`).
+## Phase 5 — Mode histoire complet ✅ (version 0.5.0)
+Fait : moteur de scénario déclaratif, 40 missions principales en 4 actes, 2 choix, 3 fins, 30 missions secondaires, réputation, lancement sur place, pilote automatique de test qui joue toute la campagne.
+
+Limites connues :
+- Le pilote automatique vérifie l'enchaînement et les conditions ; la difficulté réelle (poursuites, bagarres, courses) n'a été éprouvée à la main que sur un échantillon.
+- Courses contre la montre (pas d'adversaires IA qui suivent le tracé).
+- Doublage : sous-titres seulement (aucune voix enregistrée).
 
 ## Phase 6 — GTM Online
 Sessions privées, coopération, courses. Point de départ : `Game.simulate()` (simulation sans rendu), couche d'entrées abstraite, état sérialisable.

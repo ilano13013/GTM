@@ -15,13 +15,20 @@ import type { Phone } from '../ui/Phone';
 import type { MapView } from '../ui/MapView';
 import type { Traffic, AICar } from './Traffic';
 import type { Police } from './Police';
+import type { Pedestrians, Ped } from './Pedestrians';
+import type { Ride, RideKind } from '../actors/Ride';
+import type { CarModel } from '../assets/Assets';
+import { toMission, autoMove, L as LP, type StoryState, type StoryDef } from './story/Script';
+import { MAIN_STORY } from './story/main';
+import { SIDE_STORY } from './story/side';
 
 interface Marker { pos: THREE.Vector3; mesh: THREE.Mesh; radius: number; label: string; color: string; vehicleOnly?: boolean; footOnly?: boolean }
 
 export interface MissionDef {
   id: string;
   title: string;
-  kind: 'histoire' | 'emploi';
+  kind: 'histoire' | 'emploi' | 'secondaire';
+  story?: StoryDef;
   requires?: string[];
   run: (ctx: MissionContext) => Promise<void>;
 }
@@ -32,6 +39,12 @@ class Abort extends Error {}
 export class MissionContext {
   markers: Marker[] = [];
   spawned: { v: Vehicle[]; c: Character[] } = { v: [], c: [] };
+  /** piétons de mission (adversaires, fuyards) */
+  peds: Ped[] = [];
+  /** variables du script */
+  vars: Record<string, unknown> = {};
+  /** voitures IA de mission (rendues au trafic à la fin) */
+  aiCars: AICar[] = [];
   aborted = false;
   constructor(public m: Missions, public game: Game) {}
 
@@ -76,6 +89,7 @@ export class MissionContext {
 
   async reach(x: number, z: number, label: string, opts: { radius?: number; vehicleOnly?: boolean; footOnly?: boolean; timeout?: number } = {}): Promise<boolean> {
     const mk = this.marker(x, z, label, opts);
+    if (this.m.autoplay) autoMove(this, x, z, !!opts.vehicleOnly);
     const ok = await this.until(() => {
       const p = this.game.focus;
       const inV = !!this.game.player.vehicle;
@@ -92,7 +106,7 @@ export class MissionContext {
   wait(s: number): Promise<boolean> { return this.until(() => false, s).then(() => true); }
 
   async say(speaker: string, text: string, ms?: number): Promise<void> {
-    const dur = ms ?? Math.max(2200, text.length * 55);
+    const dur = this.m.autoplay ? 50 : ms ?? Math.max(2200, text.length * 55);
     bus.emit('subtitle', { speaker, text, ms: dur });
     await this.wait(dur / 1000);
   }
@@ -111,6 +125,16 @@ export class MissionContext {
   }
 
   async spawnVehicle(model: Vehicle['model'], x: number, z: number, heading: number, paint?: number): Promise<Vehicle> {
+    const v = new Vehicle(model, paint);
+    v.buildVisual();
+    this.game.addVehicle(v);
+    v.spawnPhysics(this.game.phys, new THREE.Vector3(x, this.game.world.heights.height(x, z) + 0.2, z), heading);
+    this.spawned.v.push(v);
+    return v;
+  }
+
+  /** Création synchrone d'un véhicule (scripts, pilote automatique). */
+  spawnVehicleNow(model: CarModel, x: number, z: number, heading: number, paint?: number): Vehicle {
     const v = new Vehicle(model, paint);
     v.buildVisual();
     this.game.addVehicle(v);
@@ -147,6 +171,10 @@ export class MissionContext {
     for (const mk of [...this.markers]) this.removeMarker(mk);
     if (!keepVehicles) for (const v of this.spawned.v) if (this.game.player.vehicle !== v) this.game.removeVehicle(v);
     for (const c of this.spawned.c) { this.m.animated.delete(c); c.dispose(); }
+    for (const p of this.peds) { p.keep = false; if (this.m.peds.peds.includes(p)) this.m.peds.remove(p); }
+    this.peds = [];
+    for (const car of this.aiCars) { car.mission = false; car.flee = false; if (car.maxSpeed === 0) car.maxSpeed = 8; }
+    this.aiCars = [];
     this.m.hud.timer = null;
     this.m.nav.clear();
     this.m.hud.setObjective('');
@@ -163,16 +191,87 @@ export class Missions implements GameSystem {
   animated = new Set<Character>();
   stats: Record<string, number> = { taxi: 0, delivery: 0, raceBest: 0 };
   onComplete: ((id: string) => void) | null = null;
+  /** pilote automatique (tests) : chaque étape s'accomplit seule */
+  autoplay = false;
+  /** choix 1 et 2, réputations, fin obtenue */
+  story: StoryState = { choices: {}, rep: { gaby: 0, ines: 0, police: 0, quartier: 0 }, ending: null };
+  banner: ((title: string, sub: string) => void) | null = null;
+  spawnRide: ((k: RideKind, x: number, z: number) => Ride) | null = null;
+  /** compteurs d'activités (pétanque gagnée, poissons, matchs) ; `add` sert au pilote automatique */
+  activityCount: ((k: 'petanque' | 'peche' | 'foot', add?: number) => number) | null = null;
+  /** réponse automatique aux choix en pilote automatique (index par clé) */
+  autoChoices: Record<string, number> = {};
 
-  constructor(public game: Game, public hud: HUD, public nav: Navigation, public ps: PlayerSystem, public phone: Phone, public map: MapView, public traffic: Traffic, public police: Police) {
-    this.defs = [missionRetour, missionLivraison, missionGoelands, jobVTC, jobLivraison, jobChrono, jobBus];
+  constructor(public game: Game, public hud: HUD, public nav: Navigation, public ps: PlayerSystem, public phone: Phone, public map: MapView, public traffic: Traffic, public police: Police, public peds: Pedestrians) {
+    this.defs = [missionRetour, missionLivraison, missionGoelands, ...MAIN_STORY.map(toMission), ...SIDE_STORY.map(toMission), jobVTC, jobLivraison, jobChrono, jobBus];
+    // lancement en se rendant au point de départ (E)
+    for (const d of this.defs) {
+      const st = d.story ?? LEGACY_START[d.id];
+      if (!st) continue;
+      const start = 'start' in st ? st.start : st;
+      const [x, z] = LP(start as [number, number]);
+      const pos = new THREE.Vector3(x, game.world.heights.height(x, z), z);
+      const n = game.world.graph.nearestEdge(x, z, (e) => !!(e.flags & EdgeFlag.Ped), 150);
+      if (n) pos.set(n.px, game.world.heights.height(n.px, n.pz), n.pz);
+      this.startPos.set(d.id, pos);
+      ps.interactables.push({ id: `mstart_${d.id}`, pos, radius: 3, label: `${d.kind === 'histoire' ? 'mission' : 'mission secondaire'} : ${d.title}`, active: () => this.canStart(d), action: () => this.start(d.id) });
+    }
+  }
+  startPos = new Map<string, THREE.Vector3>();
+
+  canStart(d: MissionDef): boolean {
+    if (this.active || this.completed.has(d.id) || d.kind === 'emploi') return false;
+    if (!(d.requires ?? []).every((r) => this.completed.has(r))) return false;
+    return !d.story?.when || d.story.when(this.story);
+  }
+
+  /** Choix narratif : fenêtre avec 2–3 options (touches 1–3 ou clic). */
+  choose(title: string, options: [string, string][]): Promise<string> {
+    if (this.autoplay) {
+      const key = title;
+      const i = this.autoChoices[key] ?? this.autoChoices['*'] ?? 0;
+      return Promise.resolve(options[Math.min(i, options.length - 1)][0]);
+    }
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'choice-box';
+      el.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,12,.55);z-index:40';
+      el.innerHTML = `<div style="background:#101820;color:#fff;padding:22px 26px;border-radius:12px;max-width:560px;font:16px system-ui;box-shadow:0 10px 40px #000">
+        <div style="font-weight:700;font-size:19px;margin-bottom:14px">${title}</div>
+        ${options.map(([, label], i) => `<button data-i="${i}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:8px;border:1px solid #3a4a5a;background:#1b2836;color:#fff;font:15px system-ui;cursor:pointer"><b>${i + 1}.</b> ${label}</button>`).join('')}
+      </div>`;
+      document.body.appendChild(el);
+      document.exitPointerLock?.();
+      this.game.player.frozen = true;
+      const done = (i: number) => { el.remove(); window.removeEventListener('keydown', key); this.game.player.frozen = false; this.game.input.requestLock?.(); resolve(options[i][0]); };
+      const key = (e: KeyboardEvent) => { const i = Number(e.key) - 1; if (i >= 0 && i < options.length) done(i); };
+      window.addEventListener('keydown', key);
+      el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => done(Number((b as HTMLElement).dataset.i))));
+    });
+  }
+
+  /** Écran de fin : titre, épilogue, générique. */
+  showEnding(title: string, text: string[], auto: boolean): Promise<void> {
+    if (auto) return Promise.resolve();
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;inset:0;background:#05080c;color:#f4efe4;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:18px Georgia,serif;opacity:0;transition:opacity 2s;padding:24px';
+      el.innerHTML = `<div style="font-size:38px;letter-spacing:2px;margin-bottom:24px">${title}</div>${text.map((t) => `<p style="max-width:680px;line-height:1.6;margin:8px">${t}</p>`).join('')}
+        <p style="margin-top:36px;font:14px system-ui;opacity:.7">GTM — La Cité Phocéenne · personnages et organisations fictifs · Marseille réelle (IGN, RTM)</p>
+        <button style="margin-top:20px;padding:10px 20px;border-radius:8px;border:0;background:#f2b632;font:600 15px system-ui;cursor:pointer">Continuer à explorer Marseille</button>`;
+      document.body.appendChild(el);
+      document.exitPointerLock?.();
+      requestAnimationFrame(() => { el.style.opacity = '1'; });
+      el.querySelector('button')!.addEventListener('click', () => { el.remove(); this.game.input.requestLock?.(); resolve(); });
+    });
   }
 
   update(dt: number): void {
     for (const t of [...this.tickers]) t(dt);
     for (const c of this.animated) c.update(dt, 0);
     // repères de carte
-    const blips = this.map.blips.filter((b) => !b.label?.startsWith('★'));
+    const blips = this.map.blips.filter((b) => !b.label?.startsWith('★') && !b.label?.startsWith('◆'));
+    if (!this.active) for (const d of this.defs) if (this.canStart(d)) { const p = this.startPos.get(d.id); if (p) blips.push({ x: p.x, z: p.z, color: d.kind === 'histoire' ? '#f2b632' : '#5fb7ff', label: `◆ ${d.title}`, size: d.kind === 'histoire' ? 11 : 8 }); }
     if (this.active) for (const mk of this.active.ctx.markers) blips.push({ x: mk.pos.x, z: mk.pos.z, color: '#e04a3a', label: `★ ${mk.label}`, pulse: true, size: 11 });
     else {
       const next = this.list().find((m) => m.canStart && m.kind === 'histoire');
@@ -189,12 +288,20 @@ export class Missions implements GameSystem {
     if (this.active && this.game.player.dead) this.fail('Mission échouée : vous êtes K.O.');
   }
 
-  list(): { id: string; title: string; kind: string; status: string; canStart: boolean }[] {
-    return this.defs.filter((d) => d.kind === 'histoire').map((d) => {
+  list(): { id: string; title: string; kind: string; status: string; canStart: boolean; arc?: string }[] {
+    return this.defs.filter((d) => d.kind !== 'emploi').filter((d) => !d.story?.when || d.story.when(this.story) || this.completed.has(d.id)).map((d) => {
       const done = this.completed.has(d.id);
       const ok = (d.requires ?? []).every((r) => this.completed.has(r));
-      return { id: d.id, title: d.title, kind: d.kind, status: done ? 'Terminée ✓' : this.active?.def.id === d.id ? 'En cours' : ok ? 'Disponible' : 'Verrouillée', canStart: !done && ok && !this.active };
+      return { id: d.id, title: d.title, kind: d.kind, arc: d.story?.arc, status: done ? 'Terminée ✓' : this.active?.def.id === d.id ? 'En cours' : ok ? 'Disponible' : 'Verrouillée', canStart: this.canStart(d) };
     });
+  }
+
+  /** Avancement : missions principales et secondaires terminées. */
+  progress(): { main: number; mainTotal: number; side: number; sideTotal: number } {
+    const main = this.defs.filter((d) => d.kind === 'histoire' && !d.id.startsWith('m40'));
+    const side = this.defs.filter((d) => d.kind === 'secondaire');
+    const endDone = this.defs.some((d) => d.id.startsWith('m40') && this.completed.has(d.id));
+    return { main: main.filter((d) => this.completed.has(d.id)).length + (endDone ? 1 : 0), mainTotal: main.length + 1, side: side.filter((d) => this.completed.has(d.id)).length, sideTotal: side.length };
   }
 
   jobs(): { id: string; title: string; desc: string }[] {
@@ -215,7 +322,7 @@ export class Missions implements GameSystem {
     bus.emit('notify', { text: `${def.kind === 'histoire' ? 'Mission' : 'Emploi'} : ${def.title}`, kind: 'mission', ms: 4000 });
     def.run(ctx).then(() => {
       if (ctx.aborted) return;
-      if (def.kind === 'histoire') this.completed.add(def.id);
+      if (def.kind !== 'emploi') this.completed.add(def.id);
       ctx.cleanup(true);
       this.active = null;
       bus.emit('missionComplete', { id: def.id });
@@ -250,6 +357,9 @@ export const PLACES = {
   castellane: L(5.38345, 43.28595), // place Castellane
   phareNoir: L(5.36585, 43.29215), // club fictif, côté Pharo
 };
+
+/** Points de départ des trois premières missions (écrites à la main). */
+const LEGACY_START: Record<string, [number, number]> = { m1_retour: [5.36705, 43.29875], m2_livraison: [5.38295, 43.29355], m3_goelands: [5.36585, 43.29215] };
 
 function nearestRoad(game: Game, x: number, z: number): { x: number; z: number; heading: number } {
   const n = game.world.graph.nearestEdge(x, z, (e) => !!(e.flags & EdgeFlag.Car) && e.width >= 4, 120);
@@ -293,6 +403,7 @@ const missionRetour: MissionDef = {
     c.m.ps.ownedVehicles.push(car);
     c.objective('Récupérer votre voiture', 'Phocéa Brio verte, quai du Port');
     const mk = c.marker(spot.x, spot.z, 'Votre voiture', { radius: 2.5 });
+    if (c.m.autoplay) c.m.ps.enterVehicleNow(car);
     await c.until(() => g.player.vehicle === car);
     c.removeMarker(mk);
     const [gx, gz] = PLACES.garage;
@@ -329,6 +440,7 @@ const missionLivraison: MissionDef = {
     await c.say('Tonton Gaby', 'Trois colis de pièces détachées, trois clients pressés. Prends l\'utilitaire. Et pas une rayure, hein !');
     c.objective('Monter dans l\'utilitaire');
     const mk = c.marker(gr.x, gr.z, 'Utilitaire', { radius: 2.5, gps: false });
+    if (c.m.autoplay) c.m.ps.enterVehicleNow(van);
     await c.until(() => g.player.vehicle === van);
     c.removeMarker(mk);
     const stops: [string, [number, number]][] = [['Restaurant, quai Rive-Neuve', PLACES.rest1], ['Boutique, rue de la République', PLACES.repu], ['Atelier, place Castellane', PLACES.castellane]];
@@ -338,6 +450,7 @@ const missionLivraison: MissionDef = {
       const r = nearestRoad(g, x, z);
       c.objective(`Livraison ${i + 1}/3`, label);
       const mk2 = c.marker(r.x, r.z, label, { radius: 5 });
+      if (c.m.autoplay) autoMove(c, r.x, r.z, true);
       await c.until(() => {
         const p = g.focus;
         return !!g.player.vehicle && g.player.vehicle.speed < 3 && Math.hypot(p.x - r.x, p.z - r.z) < 8;
@@ -387,6 +500,7 @@ const missionGoelands: MissionDef = {
     const mk: { x: number; z: number } = fugitive.pos;
     c.objective('Arrêter la voiture des Goélands', 'Percutez-la pour l\'immobiliser');
     const expired = c.timer('Fuite', 180);
+    if (c.m.autoplay) { autoMove(c, fugitive.pos.x - 8, fugitive.pos.z, true); c.m.traffic.wreck(fugitive); }
     const ok = await c.until(() => fugitive.state === 'wreck', Infinity, () => {
       // le repère suit la voiture
       c.m.map.blips = c.m.map.blips.filter((b) => b.label !== '★ Goélands');
@@ -399,13 +513,14 @@ const missionGoelands: MissionDef = {
     c.clearTimer();
     c.m.map.blips = c.m.map.blips.filter((b) => b.label !== '★ Goélands');
     c.objective('Récupérer la caisse', 'Approchez de la voiture immobilisée');
+    if (c.m.autoplay) { c.m.ps.exitVehicle(); autoMove(c, fugitive.pos.x + 2.5, fugitive.pos.z); }
     await c.until(() => g.player.position.distanceTo(fugitive.pos) < 4 && !g.player.vehicle);
     bus.emit('notify', { text: 'Caisse récupérée. Les Goélands ont filé à pied.', kind: 'info' });
     c.objective('Rapporter la caisse à Inès');
     await c.reach(w.x, w.z, 'Inès', { radius: 4 });
     await c.say('Inès', 'Vous êtes plus efficace que tous mes vigiles réunis. Gardez ça, et gardez mon numéro.');
     c.reward(800, 'Récompense d\'Inès');
-    c.m.phone.message('Inès', 'Les Goélands ne vont pas en rester là. Je vous recontacterai. (Suite de l\'histoire dans une prochaine mise à jour.)');
+    c.m.phone.message('Inès', 'Les Goélands ne vont pas en rester là. Passez me voir au Phare Noir quand vous pourrez.');
   },
 };
 

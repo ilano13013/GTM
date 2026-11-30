@@ -237,6 +237,9 @@ export class PlayerSystem implements GameSystem {
     bus.emit('notify', { text: `Recharge complète : ${cost.toFixed(2)} €`, kind: 'money' });
   }
 
+  /** Montée immédiate (scripts, tests). */
+  enterVehicleNow(v: Vehicle): void { this.enterVehicle(v, false, true); if (this.pendingVehicle) { this.finishEnter(this.pendingVehicle); this.enterTimer = 0; } }
+
   enterVehicle(v: Vehicle, steal: boolean, instant = false): void {
     const p = this.game.player;
     p.velocity.set(0, 0, 0);

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.5.0 — 30 novembre 2026 — Phase 5 « Mode histoire complet »
+- Moteur de scénario déclaratif (`src/game/story/Script.ts`) : dialogues, cinématiques, trajets, poursuites, courses à pied, filatures, bagarres (adversaires mis K.O.), fuite de la police, courses, bateau, collectes, photos, passagers, activités, choix, embranchements, réputation, heure imposée, écran de fin.
+- Campagne « La Cité Phocéenne » complète : 40 missions principales en 4 actes, 2 choix (missions 22 et 32), 3 fins (« La Bonne Mère », « Le Phare Noir », « Le large »), sur des lieux réels de toute la commune.
+- 30 missions secondaires : fils Momo et Maman, courses de rue, défis chronométrés, carnet photo, tournois de pétanque et de football, concours de pêche, régate du Frioul, enquêtes de la commandante Varenne.
+- Réputation (Gaby, Inès, police, quartier), choix et fin sauvegardés ; application Missions refaite (avancement, réputation, GPS) ; marqueurs de départ sur la carte et lancement sur place.
+- Temps imposés recalculés sur l'itinéraire routier réel (les premiers temps écrits exigeaient 100 à 180 km/h de moyenne).
+- Pilote automatique de test (`tools/qa/story.mjs`) : 72/72 missions terminées (39 + 30 + 3 finales), aucune erreur JavaScript.
+- Correctifs : véhicules de mission retirés en impasse ou à l'écart (demi-tour désormais) ; indicateur « arrivé à destination » des habitants posé au mauvais endroit (phase 4.1).
+- 49 tests.
+
 ## 0.4.1 — 30 novembre 2026 — Compléments de la phase 4
 - Football 3 contre 3 : terrains sur des zones plates détectées dans le relief réel (plage du Prado, esplanade du J4, parc Borély), ballon physique Rapier, buts, IA (gardien, porteur, soutien), tir, passe, dribble, score et chronomètre.
 - Ragdoll du joueur à sa mort (caméra qui suit le corps) ; limites articulaires des ragdolls (charnières pour genoux et coudes, cônes ailleurs).

@@ -80,7 +80,9 @@ export class Session {
     this.map = new MapView(g, this.nav, this.police, this.transit, this.hudRoot);
     this.hud = new HUD(g, this.police, this.ps, this.nav, this.transit, this.audio, this.hudRoot);
     this.phone = new Phone(g, this.nav, this.transit, this.ps, this.audio, this.map, () => this.missions, this.hudRoot);
-    this.missions = new Missions(g, this.hud, this.nav, this.ps, this.phone, this.map, this.traffic, this.police);
+    this.missions = new Missions(g, this.hud, this.nav, this.ps, this.phone, this.map, this.traffic, this.police, this.peds);
+    this.missions.banner = (t, s) => this.menu.banner(t, s);
+    this.missions.spawnRide = (k, x, z) => { const r = this.addRide(new Ride(k), new THREE.Vector3(x, 0.2, z), 0); return r; };
     this.metro = new MetroRide(g, this.transit, this.ps, this.audio, this.hudRoot);
     this.map.onWaypoint = (x, z) => { this.nav.setTarget(x, z, g.world.graph.streetAt(x, z) || 'Destination'); bus.emit('notify', { text: 'Destination GPS définie.', kind: 'info', ms: 2000 }); };
     this.phone.onCall = (c) => this.call(c);
@@ -181,6 +183,7 @@ export class Session {
     g.player.char.groundAt = g.groundY;
     g.player.stats.health = s.player.health || 100;
     this.missions.completed = new Set(s.missions.completed);
+    if (s.story) this.missions.story = { choices: { ...s.story.choices }, rep: { gaby: 0, ines: 0, police: 0, quartier: 0, ...s.story.rep }, ending: s.story.ending };
     Object.assign(this.missions.stats, s.stats ?? {});
     this.phone.messages = s.messages ?? [];
     this.phone.contacts = [...new Set([...this.phone.contacts, ...(s.contactsUnlocked ?? [])])];
@@ -195,6 +198,11 @@ export class Session {
     this.football = new Football(g, this.ps);
     this.residents = new Residents(g, this.peds, () => this.shops, () => this.routines.terraceList, () => this.activities.places);
     this.residents.memory = s.residents ?? {};
+    this.missions.activityCount = (k, add = 0) => {
+      if (k === 'petanque') return (this.activities.petanqueWins += add);
+      if (k === 'peche') return (this.activities.fishCaught += add);
+      return (this.football.wins += add);
+    };
     this.phone.extraPlaces = () => [...this.football.sites.map((x) => [`⚽ ${x.name}`, x.x, x.z] as [string, number, number]), ...this.activities.places.map((x) => [`🎯 Pétanque — ${x.name}`, x.x, x.z] as [string, number, number]), ...this.residents.known().map((x) => [`👤 ${x.name} (${x.job}) — ${x.where}`, x.x, x.z] as [string, number, number])];
     this.activities.hasRod = (s.inventory?.rod ?? 0) > 0;
     this.shops.onRod = () => { this.activities.hasRod = true; };
@@ -255,6 +263,7 @@ export class Session {
       money: { cash: Math.round(g.economy.cash), bank: Math.round(g.economy.bank), transactions: g.economy.transactions.slice(0, 30) },
       clock: { day: g.clock.day, minutes: g.clock.minutes },
       missions: { completed: [...this.missions.completed], current: null, step: 0 },
+      story: this.missions.story,
       vehicles: this.ps.ownedVehicles.filter((v) => v.hasPhysics).map((v) => ({ id: v.ownedId ?? `own_${v.id}`, model: v.model, color: v.paint, x: v.root.position.x, z: v.root.position.z, heading: v.heading, fuel: v.fuel, health: v.health })),
       rides: this.ps.ownedRides.map((r) => ({ kind: r.kind, x: r.root.position.x, z: r.root.position.z, heading: r.heading, fuel: r.fuel, health: r.health })),
       residents: this.residents?.memory ?? {},

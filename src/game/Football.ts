@@ -26,6 +26,7 @@ export class Football {
   private board: HTMLDivElement | null = null;
   private prevTint: number | null = null;
   lastResult: { score: [number, number] } | null = null;
+  wins = 0;
 
   constructor(private game: Game, private ps: PlayerSystem) {
     const g = game;
@@ -281,7 +282,7 @@ export class Football {
     this.match = null;
     const [a, b] = m.score;
     if (!abandon) {
-      if (a > b) { g.economy.earn(60, 'Football : victoire'); bus.emit('notify', { text: `Victoire ${a}–${b} ! +60 €`, kind: 'money', ms: 4000 }); }
+      if (a > b) { this.wins++; g.economy.earn(60, 'Football : victoire'); bus.emit('notify', { text: `Victoire ${a}–${b} ! +60 €`, kind: 'money', ms: 4000 }); }
       else if (a === b) { g.economy.earn(20, 'Football : match nul'); bus.emit('notify', { text: `Match nul ${a}–${b}. +20 €`, kind: 'money', ms: 4000 }); }
       else bus.emit('notify', { text: `Défaite ${a}–${b}. La revanche quand tu veux !`, kind: 'info', ms: 4000 });
     }

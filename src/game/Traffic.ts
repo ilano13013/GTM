@@ -28,6 +28,8 @@ export interface AICar {
   police?: boolean;
   /** véhicule en fuite (mission) : grille les feux, double par la voie opposée */
   flee?: boolean;
+  /** véhicule de mission : jamais retiré automatiquement, demi-tour en impasse */
+  mission?: boolean;
   overtake?: number;
 }
 
@@ -197,7 +199,7 @@ export class Traffic implements GameSystem {
     const t = game.time;
     for (const car of [...this.cars]) {
       const dist = car.pos.distanceTo(focus);
-      if (dist > (car.flee ? 600 : 340) && !visible(car.pos) && !car.police) { this.despawn(car); continue; }
+      if (dist > (car.flee ? 600 : 340) && !visible(car.pos) && !car.police && !car.mission) { this.despawn(car); continue; }
       if (car.state === 'wreck' || car.state === 'parked') {
         car.wreckTimer += dt;
         if (car.state === 'wreck' && car.wreckTimer > 60 && !visible(car.pos)) this.despawn(car);
@@ -254,7 +256,7 @@ export class Traffic implements GameSystem {
         if (!car.flee && !this.isGreen(node, car.edge, car.dir, t)) want = Math.min(want, Math.max(0, (remain - 7) * 0.8));
       }
       // bloqué trop longtemps : on contourne (léger déport) ou on disparaît hors champ
-      if (car.stuck > 20 && !visible(car.pos) && !car.flee) { this.despawn(car); continue; }
+      if (car.stuck > 20 && !visible(car.pos) && !car.flee && !car.mission) { this.despawn(car); continue; }
       car.speed += Math.max(-8 * dt, Math.min(2.8 * dt, want - car.speed));
       if (car.speed < 0) car.speed = 0;
       car.s += car.speed * dt * car.dir;
@@ -262,6 +264,7 @@ export class Traffic implements GameSystem {
       if ((car.dir > 0 && car.s >= car.edge.length) || (car.dir < 0 && car.s <= 0)) {
         const over = car.dir > 0 ? car.s - car.edge.length : -car.s;
         const nx = car.next ?? this.chooseNext(car);
+        if (!nx && car.mission) { car.dir = (car.dir * -1) as 1 | -1; car.s = car.dir > 0 ? 0 : car.edge.length; car.next = null; this.place(car); this.syncBody(car, dist); continue; }
         if (!nx) { this.despawn(car); continue; }
         car.edge = nx.edge; car.dir = nx.dir; car.next = null;
         car.s = car.dir > 0 ? over : car.edge.length - over;

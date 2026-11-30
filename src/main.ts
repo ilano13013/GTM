@@ -62,7 +62,7 @@ async function boot(): Promise<void> {
 
   const showMain = async () => {
     const story = await SaveStore.load('histoire');
-    const info = story ? `Partie en cours : ${Math.floor(story.playTime / 60)} min de jeu, ${story.missions.completed.length} mission(s) terminée(s).` : 'Phase 4 « Monde vivant » : toute la commune de Marseille et les îles du Frioul, deux-roues et bateaux, commerces, terrasses et plages animées, pétanque, pêche, bus.';
+    const info = story ? `Partie en cours : ${Math.floor(story.playTime / 60)} min de jeu, ${story.missions.completed.length} mission(s) terminée(s).` : 'Phase 5 : la campagne « La Cité Phocéenne » — 40 missions, 2 choix, 3 fins, 30 missions secondaires — dans toute la commune de Marseille.';
     menu.main({
       continueStory: story ? () => startGame('histoire', story) : undefined,
       newStory: () => { void SaveStore.remove('histoire'); startGame('histoire', null); },
