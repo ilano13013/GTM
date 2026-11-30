@@ -29,6 +29,10 @@ export interface Ped {
   attackCd: number;
   cop?: boolean;
   hitTimer?: number;
+  /** destination de la routine (métro, commerce) */
+  dest?: { x: number; z: number; label: string } | null;
+  /** ouvrier au travail (animation en boucle) */
+  work?: boolean;
 }
 
 const MODELS: CharacterModel[] = ['m_casual', 'm_casual2', 'm_beach', 'm_suit', 'm_worker', 'm_punk', 'f_casual', 'f_formal', 'f_suit', 'f_worker', 'f_punk'];
@@ -63,6 +67,8 @@ export class Pedestrians implements GameSystem {
   witnesses = 0;
   /** lieux animés (marché, stade) : apparitions favorisées à proximité */
   hotspots: { x: number; z: number; r: number; w: number }[] = [];
+  /** fournie par les routines : destination d'un piéton qui apparaît */
+  destinationFor: ((p: Ped) => { x: number; z: number; label: string } | null) | null = null;
 
   constructor(private game: Game) {
     this.pedEdges = game.world.graph.edges.filter((e) => e.flags & EdgeFlag.Ped && !(e.flags & EdgeFlag.Tunnel) && e.length > 8);
@@ -101,6 +107,7 @@ export class Pedestrians implements GameSystem {
       if (mood === 'talk') char.setPose('talk');
       this.game.scene.add(char.root);
       this.place(ped);
+      if (mood === 'walk') ped.dest = this.destinationFor?.(ped) ?? null;
       this.peds.push(ped);
     } finally { this.creating--; }
   }
@@ -127,7 +134,16 @@ export class Pedestrians implements GameSystem {
     const node = p.dir > 0 ? p.edge.b : p.edge.a;
     const opts = g.incident[node].map((id) => g.edges[id]).filter((e) => e !== p.edge && e.flags & EdgeFlag.Ped && !(e.flags & EdgeFlag.Tunnel));
     if (!opts.length) { p.dir = (p.dir * -1) as 1 | -1; return; }
-    const e = pick(opts);
+    let e = pick(opts);
+    if (p.dest && Math.random() < 0.8) {
+      // routine : on prend la rue qui rapproche le plus de la destination
+      let bd = Infinity;
+      for (const o of opts) {
+        const [x, , z] = g.nodePos(o.a === node ? o.b : o.a);
+        const d = Math.hypot(x - p.dest.x, z - p.dest.z);
+        if (d < bd) { bd = d; e = o; }
+      }
+    }
     p.edge = e;
     p.dir = e.a === node ? 1 : -1;
     p.s = p.dir > 0 ? 0 : e.length;
@@ -141,7 +157,8 @@ export class Pedestrians implements GameSystem {
     const focus = game.focus;
     const cam = game.camera.position;
     // apparition progressive (une création à la fois : pas d'à-coups)
-    if (this.peds.length + this.creating < this.targetCount() && this.creating === 0) {
+    const walkers = this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0);
+    if (walkers + this.creating < this.targetCount() && this.creating === 0) {
       for (let k = 0; k < 8; k++) {
         let e = this.pedEdges[Math.floor(Math.random() * this.pedEdges.length)];
         const hs = this.hotspots.find((h) => Math.random() < h.w && Math.hypot(h.x - focus.x, h.z - focus.z) < 260);
@@ -196,6 +213,8 @@ export class Pedestrians implements GameSystem {
           p.s += sp * dt * p.dir;
           if (p.s < 0 || p.s > p.edge.length) this.nextEdge(p);
           this.place(p);
+          // arrivé à destination : il entre dans la station ou le commerce
+          if (p.dest && Math.hypot(p.pos.x - p.dest.x, p.pos.z - p.dest.z) < 7 && p.pos.distanceTo(game.camera.position) > 12) { this.remove(p); continue; }
           p.char.update(dt, sp);
           if (p.timer < 0 && !rain) {
             const r = Math.random();
@@ -208,6 +227,7 @@ export class Pedestrians implements GameSystem {
         case 'talk':
           p.timer -= dt;
           p.char.update(dt, 0);
+          if (p.work && p.attackCd <= 0) p.attackCd = p.char.play('Fixing_Kneeling') || 3;
           if (p.timer < 0 && p.mood === 'idle') { p.mood = 'walk'; p.timer = 10 + Math.random() * 20; }
           break;
         case 'flee': {
@@ -347,7 +367,25 @@ export class Pedestrians implements GameSystem {
     this.say(p, pick(LINES.scared));
   }
 
+  /** Intègre un personnage créé ailleurs (routines : terrasses, plages, chantiers). */
+  adopt(char: Character, model: CharacterModel, pos: THREE.Vector3, heading: number, mood: Mood): Ped {
+    char.ikEnabled = false;
+    char.groundAt = null;
+    const n = this.game.world.graph.nearestEdge(pos.x, pos.z, (e) => !!(e.flags & EdgeFlag.Ped), 200);
+    const ped: Ped = {
+      char, model, edge: n ? n.edge : this.pedEdges[0], s: n ? n.s : 0, dir: 1, side: 1, speed: 1.2, mood, timer: 1e9, pos: pos.clone(), heading,
+      health: 60, fleeFrom: new THREE.Vector3(), talkLine: 0, aggressive: false, attackCd: 0,
+    };
+    char.root.position.copy(pos);
+    char.root.rotation.y = heading;
+    this.game.scene.add(char.root);
+    this.peds.push(ped);
+    return ped;
+  }
+
   remove(p: Ped): void {
+    p.work = false;
+    p.dest = null;
     p.char.root.removeFromParent();
     p.char.setPose('none');
     p.char.stopOneShot();

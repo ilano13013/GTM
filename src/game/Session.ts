@@ -12,6 +12,7 @@ import { Navigation } from './Navigation';
 import { Missions, PLACES } from './Missions';
 import { Interior } from './Interior';
 import { Shops } from './Shops';
+import { Routines } from './Routines';
 import { MetroRide } from './MetroRide';
 import { emptySave } from './GameState';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -40,6 +41,7 @@ export class Session {
   phone!: Phone;
   interior!: Interior;
   shops!: Shops;
+  routines!: Routines;
   metro!: MetroRide;
   mode: 'histoire' | 'libre' = 'libre';
   private paused = false;
@@ -182,6 +184,7 @@ export class Session {
     this.interior.onSleep = () => void this.save();
     this.shops = new Shops(g, this.ps, this.audio, this.police, this.missions.stats);
     this.shops.onChange = () => void this.save();
+    this.routines ??= new Routines(g, this.peds, this.transit, () => this.shops);
     this.phone.shops = this.shops;
     for (const id of s.shops?.owned ?? []) this.shops.owned.add(id);
     for (const [id, v] of Object.entries(s.shops?.pending ?? {})) this.shops.pending.set(id, v);
@@ -298,6 +301,7 @@ export class Session {
     this.updateParked(dt);
     this.updateEvents(dt);
     this.shops?.update(dt);
+    this.routines?.update(dt);
     if (g.input.wasPressed('medkit')) this.shops?.useMedkit();
   }
   private radioAuto = false;
