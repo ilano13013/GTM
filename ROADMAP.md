@@ -20,8 +20,14 @@ Reste de la phase :
 - Monuments encore génériques : Hôpital Caroline et Château Borély (emprises non identifiées avec certitude), Corniche Kennedy et Vallon des Auffes (rendus par les données, sans traitement spécifique).
 - Végétation des massifs (Calanques, Étoile) : densité d'arbres réduite pour le poids des données.
 
-## Phase 4 — Monde vivant
-Intérieurs (boulangeries, bars, salles de sport…), routines des PNJ, scooters/motos/vélos/bateaux, couverture, ragdoll, personnalisation, activités (pétanque, football, pêche, chauffeur de bus).
+## Phase 4 — Monde vivant ✅ (version 0.4.0)
+Fait : deux-roues et bateaux, 6 commerces jouables et leur gestion, routines des habitants, couverture, ragdoll des piétons, teintures de vêtements, pétanque, pêche, musculation, chauffeur de bus.
+
+Reste de la phase :
+- Football (non commencé).
+- Ragdoll du joueur et limites angulaires des articulations.
+- Deux-roues sans suspension physique (conduite arcade) ; modèles procéduraux simples.
+- Intérieurs génériques (pas d'intérieurs réels), emplois du temps individuels des PNJ non persistants.
 
 ## Phase 5 — Mode histoire complet
 40 missions principales, 30 secondaires, choix et fins (`docs/HISTOIRE.md`).

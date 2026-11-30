@@ -4,11 +4,11 @@
 
 Jeu d'action-aventure en monde ouvert, jouable dans le navigateur, qui reconstruit **la vraie Marseille à l'échelle 1:1** à partir des données publiques de l'IGN (bâtiments, hauteurs, routes, sens de circulation, relief) et des horaires officiels du réseau RTM (GTFS).
 
-Version actuelle : **phase 3 — « Marseille complète »** : toute la commune (contour officiel IGN, 237,8 km², 16 arrondissements), de l'Estaque aux Goudes, des Calanques à Château-Gombert et La Valentine, avec les îles du Frioul et le Château d'If.
+Version actuelle : **phase 4 — « Monde vivant »** : toute la commune (contour officiel IGN, 237,8 km², 16 arrondissements, Frioul et Château d'If), avec deux-roues et bateaux, commerces jouables, routines des habitants, couverture et ragdoll, pétanque, pêche et chauffeur de bus.
 
 ![Le Vieux-Port et Notre-Dame de la Garde dans GTM](docs/captures/vieux-port.jpg)
 
-*Capture réelle du jeu (rendu logiciel, qualité « élevé »). Autres captures : [vue aérienne](docs/captures/vue-aerienne.jpg), [quai du Port](docs/captures/quai-du-port.jpg), [mission 1](docs/captures/mission1-cours-lieutaud.jpg), [écran de lancement](docs/captures/ecran-lancement.jpg), [Euroméditerranée](docs/captures/euromediterranee.jpg), [Vélodrome un soir de match](docs/captures/velodrome-soir-de-match.jpg), [quai du métro](docs/captures/quai-metro-castellane.jpg), [rame M1](docs/captures/rame-metro-m1.jpg), [Les Goudes](docs/captures/les-goudes.jpg), [L'Estaque](docs/captures/estaque.jpg), [données de la zone](docs/preview_phase1.png).*
+*Capture réelle du jeu (rendu logiciel, qualité « élevé »). Autres captures : [vue aérienne](docs/captures/vue-aerienne.jpg), [quai du Port](docs/captures/quai-du-port.jpg), [mission 1](docs/captures/mission1-cours-lieutaud.jpg), [écran de lancement](docs/captures/ecran-lancement.jpg), [Euroméditerranée](docs/captures/euromediterranee.jpg), [Vélodrome un soir de match](docs/captures/velodrome-soir-de-match.jpg), [quai du métro](docs/captures/quai-metro-castellane.jpg), [rame M1](docs/captures/rame-metro-m1.jpg), [Les Goudes](docs/captures/les-goudes.jpg), [L'Estaque](docs/captures/estaque.jpg), [bar des Pointus](docs/captures/bar-des-pointus.jpg), [terrasse quai de Rive-Neuve](docs/captures/terrasse-rive-neuve.jpg), [semi-rigide au Vieux-Port](docs/captures/semi-rigide-vieux-port.jpg), [vélo quai des Belges](docs/captures/velo-quai-des-belges.jpg), [salle de sport](docs/captures/salle-de-sport.jpg), [données de la zone](docs/preview_phase1.png).*
 
 ## Lancer le jeu
 
@@ -16,7 +16,7 @@ Version actuelle : **phase 3 — « Marseille complète »** : toute la commune 
 npm install
 npm run dev          # http://localhost:5173
 npm run build        # production dans dist/
-npm test             # 39 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
+npm test             # 42 tests automatisés (géographie, graphe, GTFS, géométrie, physique)
 ```
 
 Aucun compte, aucune API payante : toutes les données sont préparées à l'avance et livrées avec le jeu (`public/data/`).
@@ -35,6 +35,9 @@ Voir **[docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)** pour la liste vérif
 - Bus, trams, ferry-boat circulant aux horaires GTFS réels, montée à bord ; métro M1/M2 utilisable.
 - GPS (voiture / piéton) sur le vrai graphe, minicarte, carte plein écran avec noms de rues.
 - Téléphone (12 applications fonctionnelles), économie (espèces, banque), 3 missions de l'histoire « La Cité Phocéenne », 3 emplois, carnet photo, appartement (sauvegarde, tenues, repas).
+- Scooters, motos, vélos et bateaux (pointus, semi-rigides) dans les vrais ports ; 6 commerces jouables avec intérieurs, achats, braquage et gestion (recettes quotidiennes).
+- Habitants aux terrasses, sur les plages, sur les chantiers et en route vers le métro selon l'heure, le jour et la météo.
+- Couverture (G), ragdoll physique des piétons, pétanque, pêche, musculation, chauffeur de bus sur une ligne RTM réelle.
 - Cycle jour/nuit astronomique, 7 météos (soleil, nuages, pluie, orage, brouillard, mistral, canicule), audio et radios entièrement synthétisés.
 
 ## Commandes
@@ -49,6 +52,8 @@ Voir **[docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)** pour la liste vérif
 | E | Interagir (parler, bus, métro, portes, bornes) |
 | Clic gauche / droit | Frapper ou tirer / parer ou viser |
 | Alt | Esquive |
+| G | Se mettre à couvert / quitter l'abri |
+| K | Utiliser une trousse de soins |
 | V | Vue 1re / 3e personne (habitacle en véhicule) |
 | P | Téléphone · M : carte · N : radio · H : klaxon · L : phares |
 | Échap | Pause |

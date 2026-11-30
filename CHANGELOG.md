@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.4.0 — 30 novembre 2026 — Phase 4 « Monde vivant »
+- Deux-roues et bateaux conduisibles : scooter, moto, vélo garés le long des rues ; pointus et semi-rigides au mouillage dans 7 ports réels (Vieux-Port, Vallon des Auffes, Pointe-Rouge, Goudes, Estaque, Frioul, Madrague) ; achat dans AutoPhocée, sauvegarde. Interface `Mount` commune voiture / deux-roues / bateau.
+- 6 commerces fictifs dans de vraies rues (rue du Panier, quai de Rive-Neuve, Canebière, Prado, rue Saint-Ferréol, cours Julien) : intérieurs, personnel, horaires, achats (nourriture, trousses de soins, canne à pêche, tenues et teintures), braquage de caisse, rachat et recettes quotidiennes selon météo et jour.
+- Routines des habitants : terrasses de 9 places réelles aux heures des repas, plages selon saison et météo, chantiers en semaine, trajets vers le métro et les commerces.
+- Combat : couverture (G), ragdoll Rapier à 11 segments pour les piétons tués, tirs de la police avec occlusion vers le buste.
+- Activités : pétanque (4 places réelles), pêche, musculation (forme physique : endurance et coups), danse, chauffeur de bus sur une ligne RTM réelle (arrêts GTFS consécutifs).
+- Correctif : personnages accroupis à l'intérieur (sol intérieur pris en compte par l'IK).
+- 42 tests.
+
 ## 0.3.0 — 30 novembre 2026 — Phase 3 « Marseille complète »
 - Commune entière découpée au contour officiel IGN (INSEE 13055, 237,8 km², 70 parties dont les îles) : 262 688 bâtiments, 48 586 tronçons, 6 980 chunks.
 - Formats : JSON gzip décompressé dans le navigateur, relief encodé en résidus 8 bits d'une prédiction 2D (−60 % de poids), carte en 102 tuiles WebP + vue d'ensemble.

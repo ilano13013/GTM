@@ -75,3 +75,11 @@ Aucune infrastructure réseau n'est déployée (coût nul) ; le multijoueur rel�
 - `tests/world.test.ts` : emprise, positions et distances réelles, mer, noms de rues, sens uniques, A*, géométries des chunks, routes posées sur le relief, GTFS (lignes, horaires monotones, ferry).
 - `tests/vehicle.test.ts` : stabilité, accélération, freinage, virage, marche arrière, vitesse maximale, dégâts de choc (Rapier en Node).
 - `tools/qa/scenario.mjs` : scénarios de bout en bout dans Chromium (mission 1 complète, conduite, police, transports, téléphone), en simulation pas à pas.
+
+## Phase 4 — modules ajoutés
+- `src/actors/Mount.ts` : interface commune voiture / deux-roues / bateau (caméra, HUD, audio, trafic, piétons lisent `player.mount`).
+- `src/actors/Ride.ts` : deux-roues et bateaux (physique arcade, collisions par rayons Rapier, mer / terre).
+- `src/actors/Ragdoll.ts` : ragdoll Rapier (11 corps, articulations sphériques), restauration du squelette à la libération.
+- `src/game/Shops.ts` : commerces (intérieurs hors du monde visible à y = −600, horaires, achats, braquage, gestion).
+- `src/game/Routines.ts` : scènes de vie (terrasses, plages, chantiers) et destinations des piétons.
+- `src/game/Activities.ts` : pétanque et pêche ; chauffeur de bus dans `Missions.ts` (`job_bus`).
