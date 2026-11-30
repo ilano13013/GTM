@@ -13,6 +13,7 @@ import { Missions, PLACES } from './Missions';
 import { Interior } from './Interior';
 import { Shops } from './Shops';
 import { Routines } from './Routines';
+import { Activities } from './Activities';
 import { MetroRide } from './MetroRide';
 import { emptySave } from './GameState';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -42,6 +43,7 @@ export class Session {
   interior!: Interior;
   shops!: Shops;
   routines!: Routines;
+  activities!: Activities;
   metro!: MetroRide;
   mode: 'histoire' | 'libre' = 'libre';
   private paused = false;
@@ -185,6 +187,9 @@ export class Session {
     this.shops = new Shops(g, this.ps, this.audio, this.police, this.missions.stats);
     this.shops.onChange = () => void this.save();
     this.routines ??= new Routines(g, this.peds, this.transit, () => this.shops);
+    this.activities = new Activities(g, this.ps);
+    this.activities.hasRod = (s.inventory?.rod ?? 0) > 0;
+    this.shops.onRod = () => { this.activities.hasRod = true; };
     this.phone.shops = this.shops;
     for (const id of s.shops?.owned ?? []) this.shops.owned.add(id);
     for (const [id, v] of Object.entries(s.shops?.pending ?? {})) this.shops.pending.set(id, v);
@@ -244,7 +249,7 @@ export class Session {
       missions: { completed: [...this.missions.completed], current: null, step: 0 },
       vehicles: this.ps.ownedVehicles.filter((v) => v.hasPhysics).map((v) => ({ id: v.ownedId ?? `own_${v.id}`, model: v.model, color: v.paint, x: v.root.position.x, z: v.root.position.z, heading: v.heading, fuel: v.fuel, health: v.health })),
       rides: this.ps.ownedRides.map((r) => ({ kind: r.kind, x: r.root.position.x, z: r.root.position.z, heading: r.heading, fuel: r.fuel, health: r.health })),
-      stats: { ...this.missions.stats }, properties: [...this.phone.owned], inventory: { medkit: this.shops?.medkits ?? 0 }, shops: { owned: [...(this.shops?.owned ?? [])], pending: Object.fromEntries(this.shops?.pending ?? []) }, photos: this.phone.photos.length,
+      stats: { ...this.missions.stats }, properties: [...this.phone.owned], inventory: { medkit: this.shops?.medkits ?? 0, rod: this.activities?.hasRod ? 1 : 0 }, shops: { owned: [...(this.shops?.owned ?? [])], pending: Object.fromEntries(this.shops?.pending ?? []) }, photos: this.phone.photos.length,
       contactsUnlocked: this.phone.contacts, messages: this.phone.messages.slice(0, 30),
     };
     await SaveStore.save(s);
@@ -302,6 +307,7 @@ export class Session {
     this.updateEvents(dt);
     this.shops?.update(dt);
     this.routines?.update(dt);
+    this.activities?.update(dt);
     if (g.input.wasPressed('medkit')) this.shops?.useMedkit();
   }
   private radioAuto = false;

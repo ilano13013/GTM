@@ -304,6 +304,7 @@ export class Shops {
         ['Trousse de soins', 25, () => { this.medkits++; bus.emit('notify', { text: `Trousse de soins rangée (${this.medkits}). Touche K pour l'utiliser.`, kind: 'info' }); }],
         ['Sandwich et eau', 6, () => { s.hunger = 0; heal(25); }],
         ['Boisson énergisante', 3, () => { s.stamina = 100; }],
+        ['Canne à pêche', 35, () => { this.onRod?.(); bus.emit('notify', { text: 'Canne à pêche achetée : approchez-vous d\'un quai ou des rochers (E : pêcher).', kind: 'info', ms: 4000 }); }],
       ],
       sport: [['Shaker protéiné', 4, () => { s.stamina = 100; heal(10); }], ['Séance de sauna', 12, () => { heal(60); }]],
       vetements: OUTFITS.map(([m, label, price]) => [label, price, () => void this.wear(m)] as [string, number, () => void])
@@ -319,6 +320,7 @@ export class Shops {
   }
 
   medkits = 0;
+  onRod: (() => void) | null = null;
   useMedkit(): void {
     const s = this.game.player.stats;
     if (this.medkits <= 0) { bus.emit('notify', { text: 'Aucune trousse de soins (Supérette Canebière).', kind: 'warn' }); return; }

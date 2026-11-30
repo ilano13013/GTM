@@ -44,7 +44,7 @@ function canvasLabel(text: string, sub: string, bg: string, fg: string, w = 256,
   return t;
 }
 
-function makeBus(route: TransitRoute, headsign: string): THREE.Group {
+export function makeBus(route: TransitRoute, headsign: string): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.9, 12), new THREE.MeshStandardMaterial({ color: 0xeceff1, roughness: 0.35, metalness: 0.3 }));
   body.position.y = 1.75;

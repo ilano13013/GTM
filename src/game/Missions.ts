@@ -6,6 +6,7 @@ import { Vehicle } from '../actors/Vehicle';
 import { Character } from '../actors/Character';
 import { lonLatToLocal } from '../world/Landmarks';
 import { EdgeFlag } from '../world/types';
+import { makeBus } from './Transit';
 import type { Game, GameSystem } from './Game';
 import type { HUD } from '../ui/HUD';
 import type { Navigation } from './Navigation';
@@ -164,7 +165,7 @@ export class Missions implements GameSystem {
   onComplete: ((id: string) => void) | null = null;
 
   constructor(public game: Game, public hud: HUD, public nav: Navigation, public ps: PlayerSystem, public phone: Phone, public map: MapView, public traffic: Traffic, public police: Police) {
-    this.defs = [missionRetour, missionLivraison, missionGoelands, jobVTC, jobLivraison, jobChrono];
+    this.defs = [missionRetour, missionLivraison, missionGoelands, jobVTC, jobLivraison, jobChrono, jobBus];
   }
 
   update(dt: number): void {
@@ -200,6 +201,7 @@ export class Missions implements GameSystem {
     return [
       { id: 'job_vtc', title: 'Chauffeur VTC Phocée', desc: `Courses en ville (${this.stats.taxi} effectuées)` },
       { id: 'job_livraison', title: 'Livreur Phocée Eats', desc: `Livraisons de repas (${this.stats.delivery} effectuées)` },
+      { id: 'job_bus', title: 'Chauffeur de bus (ligne réelle RTM)', desc: `Desservez 6 arrêts réels d'une ligne proche (${this.stats.bus ?? 0} services)` },
       { id: 'job_chrono', title: 'Défi : Tour du Vieux-Port', desc: this.stats.raceBest ? `Record : ${this.stats.raceBest.toFixed(1)} s` : 'Défi chronométré' },
     ];
   }
@@ -471,6 +473,61 @@ const jobLivraison: MissionDef = {
     g.economy.earn(9 + tip, 'Livraison Phocée Eats');
     bus.emit('notify', { text: `Livraison réussie : ${9 + tip} € (pourboire ${tip} €)`, kind: 'money' });
     c.m.stats.delivery++;
+  },
+};
+
+const jobBus: MissionDef = {
+  id: 'job_bus', title: 'Chauffeur de bus', kind: 'emploi',
+  async run(c) {
+    const g = c.game, t = g.world.transit, f = g.focus;
+    // ligne de bus réelle dont un arrêt est proche, et six arrêts consécutifs à desservir
+    let best: { p: (typeof t.patterns)[number]; i: number; d: number } | null = null;
+    for (const p of t.patterns) {
+      if (t.routes[p.route]?.type !== 'bus') continue;
+      for (let i = 0; i + 6 < p.stops.length; i++) {
+        const s = t.stops[p.stops[i]];
+        if (!s?.inZone) continue;
+        const d = Math.hypot(s.x - f.x, s.z - f.z);
+        if (!best || d < best.d) best = { p, i, d };
+      }
+    }
+    if (!best || best.d > 1500) { c.m.fail('Aucune ligne de bus à proximité.'); return; }
+    const route = t.routes[best.p.route];
+    const stops = best.p.stops.slice(best.i, best.i + 7).map((id) => t.stops[id]);
+    const first = stops[0];
+    const r = nearestRoad(g, first.x, first.z);
+    const bus_ = await c.spawnVehicle('truck', r.x, r.z, r.heading, 0xeceff1);
+    for (const ch of [...bus_.root.children]) ch.visible = false;
+    bus_.root.add(makeBus(route, best.p.headsign));
+    bus_.halfExtents.set(1.3, 1.6, 6); // caméra et piétons : gabarit d'un bus standard
+    bus_.spec = { ...bus_.spec, label: `Bus RTM — ligne ${route.short}` };
+    c.objective(`Prendre le bus de la ligne ${route.short}`, `Arrêt ${first.name}`);
+    await c.reach(r.x, r.z, `Bus ${route.short}`, { radius: 4 });
+    await c.until(() => g.player.vehicle === bus_);
+    let pay = 0, late = 0;
+    for (let k = 1; k < stops.length; k++) {
+      const s = stops[k];
+      const n = nearestRoad(g, s.x, s.z);
+      c.objective(`Ligne ${route.short} → ${best.p.headsign}`, `Arrêt ${k}/${stops.length - 1} : ${s.name} (arrêtez-vous au marqueur)`);
+      const t0 = g.time;
+      const mk = c.marker(n.x, n.z, s.name, { radius: 7 });
+      await c.until(() => {
+        if (g.player.vehicle !== bus_) return false;
+        return Math.hypot(bus_.root.position.x - n.x, bus_.root.position.z - n.z) < 9 && bus_.speed < 1.2;
+      });
+      c.removeMarker(mk);
+      const dur = g.time - t0;
+      const expected = Math.hypot(s.x - stops[k - 1].x, s.z - stops[k - 1].z) / 7 + 20;
+      if (dur > expected) late++;
+      bus.emit('notify', { text: `${s.name} : ouverture des portes…`, kind: 'info', ms: 2000 });
+      await c.wait(3);
+      pay += 14;
+    }
+    const dmg = Math.max(0, 1000 - bus_.health);
+    const total = Math.max(20, pay + (late === 0 ? 30 : 0) - Math.round(dmg * 0.05));
+    g.economy.earn(total, `Service de bus ligne ${route.short}`);
+    c.m.stats.bus = (c.m.stats.bus ?? 0) + 1;
+    bus.emit('notify', { text: `Service terminé : ${total} € ${late === 0 ? '(ponctuel : prime de 30 €)' : `(${late} arrêt(s) en retard)`}`, kind: 'money', ms: 5000 });
   },
 };
 
