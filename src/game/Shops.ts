@@ -40,7 +40,15 @@ const TINTS: [string, number][] = [['Bleu OM', 0x2c9ad6], ['Blanc', 0xf1efe9], [
 
 type ColliderDesc = { x: number; y: number; z: number; hx: number; hy: number; hz: number };
 type Item = [string, number, () => void];
-interface ShopState { def: ShopDef; door: THREE.Vector3; base: THREE.Vector3; group: THREE.Group | null; npcs: Character[]; lastRobbed: number }
+interface ShopState {
+  def: ShopDef; door: THREE.Vector3; base: THREE.Vector3; group: THREE.Group | null; npcs: Character[]; lastRobbed: number;
+  /** dimensions intérieures (m), déduites de l'emprise IGN du bâtiment (rez-de-chaussée) */
+  W: number; D: number;
+  /** bâtiment réel : hauteur, usage IGN, longueur de façade, profondeur mesurée */
+  building: { h: number; u: string; facade: number; depth: number } | null;
+  /** points d'interaction intérieurs (coordonnées de référence pour une salle 10 × 12 m) */
+  pts: [THREE.Vector3, number, number][];
+}
 
 export class Shops {
   list: ShopState[] = [];
@@ -63,10 +71,10 @@ export class Shops {
       const dx = n ? n.px : x, dz = n ? n.pz : z;
       const door = new THREE.Vector3(dx, game.world.heights.height(dx, dz), dz);
       const base = new THREE.Vector3(60 + i * 40, -600, 0);
-      const st: ShopState = { def, door, base, group: null, npcs: [], lastRobbed: -1e9 };
+      const st: ShopState = { def, door, base, group: null, npcs: [], lastRobbed: -1e9, W: 10, D: 12, building: null, pts: [] };
       this.list.push(st);
-      this.buildSign(st);
-      const P = (ox: number, oz: number) => base.clone().add(new THREE.Vector3(ox, 0, oz));
+      const P = (ox: number, oz: number) => { const v = base.clone().add(new THREE.Vector3(ox, 0, oz)); st.pts.push([v, ox, oz]); return v; };
+      this.ready.push(this.fitToBuilding(st).then(() => this.buildFront(st)));
       const inside = () => this.current === st;
       ps.interactables.push(
         { id: `shop_in_${def.id}`, pos: door, radius: 2.4, label: `entrer : ${def.name} (${KIND_LABEL[def.kind]})`, active: () => !this.current && !game.player.mount, action: () => this.enter(st) },
@@ -82,6 +90,101 @@ export class Shops {
     });
   }
 
+  /** chargements des emprises de bâtiments */
+  ready: Promise<void>[] = [];
+
+  /** Correspondance salle de référence (10 × 12 m) → salle réelle aux dimensions du bâtiment. */
+  private mp(st: ShopState, x: number, z: number): [number, number] {
+    // étirement continu des positions (les objets gardent leur taille ; rayonnages allongés à part)
+    return [x * st.W / 10, z * st.D / 12];
+  }
+
+  /** Cherche le bâtiment IGN de la porte : façade la plus proche, profondeur mesurée vers l'intérieur. */
+  private async fitToBuilding(st: ShopState): Promise<void> {
+    const w = this.game.world, S = w.meta.chunkSize;
+    const ci = Math.floor(st.door.x / S), cj = Math.floor(st.door.z / S);
+    let best: { d: number; ring: number[]; a: [number, number]; b: [number, number]; q: [number, number]; h: number; u: string } | null = null;
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      if (!w.chunkExists(i, j)) continue;
+      const c = await w.loadChunk(i, j);
+      for (const b of c?.b ?? []) {
+        const ring = b.p.map((v) => v / 10);
+        const n = ring.length / 2;
+        for (let k = 0; k < n; k++) {
+          const ax = ring[k * 2], az = ring[k * 2 + 1], bx = ring[((k + 1) % n) * 2], bz = ring[((k + 1) % n) * 2 + 1];
+          const len = Math.hypot(bx - ax, bz - az);
+          if (len < 3) continue;
+          const t = Math.max(0, Math.min(1, ((st.door.x - ax) * (bx - ax) + (st.door.z - az) * (bz - az)) / (len * len)));
+          const qx = ax + (bx - ax) * t, qz = az + (bz - az) * t;
+          const d = Math.hypot(st.door.x - qx, st.door.z - qz);
+          if (d < 14 && (!best || d < best.d)) best = { d, ring, a: [ax, az], b: [bx, bz], q: [qx, qz], h: b.h, u: b.u };
+        }
+      }
+    }
+    if (!best) return;
+    const { ring, a, b, q } = best;
+    const ex = b[0] - a[0], ez = b[1] - a[1], el = Math.hypot(ex, ez);
+    let nx = -ez / el, nz = ex / el;
+    // normale vers l'extérieur : du côté de la porte
+    if ((st.door.x - q[0]) * nx + (st.door.z - q[1]) * nz < 0) { nx = -nx; nz = -nz; }
+    // profondeur : rayon depuis la façade vers l'intérieur jusqu'au mur opposé
+    let depth = 30;
+    const n = ring.length / 2;
+    const ox = q[0] - nx * 0.05, oz = q[1] - nz * 0.05;
+    for (let k = 0; k < n; k++) {
+      const ax = ring[k * 2], az = ring[k * 2 + 1], bx = ring[((k + 1) % n) * 2], bz = ring[((k + 1) % n) * 2 + 1];
+      const sx = bx - ax, sz = bz - az;
+      const den = -nx * sz + nz * sx;
+      if (Math.abs(den) < 1e-6) continue;
+      const tt = ((ax - ox) * sz - (az - oz) * sx) / den;
+      const uu = ((ax - ox) * -nz - (az - oz) * -nx) / den;
+      if (tt > 0.5 && uu >= 0 && uu <= 1) depth = Math.min(depth, tt);
+    }
+    st.building = { h: best.h, u: best.u, facade: el, depth };
+    st.W = Math.max(8, Math.min(16, el));
+    st.D = Math.max(9, Math.min(18, depth));
+    // porte posée sur la façade réelle
+    const y = w.heights.height(q[0] + nx * 0.6, q[1] + nz * 0.6);
+    st.door.set(q[0] + nx * 0.6, y, q[1] + nz * 0.6);
+    this.facade.set(st.def.id, { nx, nz, ex: ex / el, ez: ez / el });
+    for (const [v, rx, rz] of st.pts) { const [mx, mz] = this.mp(st, rx, rz); v.set(st.base.x + mx, st.base.y, st.base.z + mz); }
+  }
+  private facade = new Map<string, { nx: number; nz: number; ex: number; ez: number }>();
+
+  /** Devanture sur la façade réelle : vitrine éclairée, store en toile rayée, enseigne, porte. */
+  private buildFront(st: ShopState): void {
+    const f = this.facade.get(st.def.id);
+    const grp = new THREE.Group();
+    grp.position.copy(st.door).addScaledVector(new THREE.Vector3(f?.nx ?? 0, 0, f?.nz ?? 1), -0.55);
+    grp.rotation.y = f ? Math.atan2(f.nx, f.nz) : 0;
+    const col = { boulangerie: '#7a4a1e', bar: '#1d4f6e', superette: '#2f6b3f', sport: '#b3261e', vetements: '#2b2b2b', club: '#4b1d6e' }[st.def.kind];
+    const width = Math.min(6.5, Math.max(3.5, (st.building?.facade ?? 6) - 1));
+    // vitrine
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(width, 2.3), new THREE.MeshStandardMaterial({ color: 0x9fc4d6, emissive: st.def.kind === 'club' ? 0x6a2aa0 : 0xffe4b0, emissiveIntensity: 0.35, roughness: 0.05, metalness: 0.6 }));
+    glass.position.set(0, 1.45, 0.06);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.3, 2.7, 0.1), new THREE.MeshStandardMaterial({ color: new THREE.Color(col), roughness: 0.5 }));
+    frame.position.set(0, 1.4, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a1d12, roughness: 0.5 }));
+    door.position.set(0, 1.1, 0.1);
+    // store banne rayé
+    const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+    const x = c.getContext('2d')!;
+    for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#f4efe4' : col; x.fillRect(k * 16, 0, 16, 32); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const awn = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.4, 1.3), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 }));
+    awn.position.set(0, 3.0, 0.6); awn.rotation.x = -Math.PI / 2 + 0.45;
+    // enseigne
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 96;
+    const sx = sc.getContext('2d')!;
+    sx.fillStyle = col; sx.fillRect(0, 0, 512, 96); sx.fillStyle = '#fff'; sx.font = 'bold 44px Arial'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText(st.def.name, 256, 50);
+    const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(width, 4), 0.62), new THREE.MeshStandardMaterial({ map: stex, emissive: 0xffffff, emissiveMap: stex, emissiveIntensity: 0.4 }));
+    sign.position.set(0, 3.55, 0.08);
+    grp.add(frame, glass, door, awn, sign);
+    grp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    this.game.scene.add(grp);
+  }
+
   isOpen(def: ShopDef, minutes = this.game.clock.minutes): boolean {
     const h = minutes / 60;
     return def.close > 24 ? h >= def.open || h < def.close - 24 : h >= def.open && h < def.close;
@@ -91,23 +194,6 @@ export class Shops {
     return { boulangerie: 'acheter (navettes, pan bagnat…)', bar: 'commander au comptoir', superette: 'passer à la caisse', sport: 'abonnement / boisson', vetements: 'essayer et acheter des vêtements', club: 'commander au bar' }[k];
   }
 
-  private buildSign(st: ShopState): void {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-    const x = c.getContext('2d')!;
-    const col = { boulangerie: '#7a4a1e', bar: '#1d4f6e', superette: '#2f6b3f', sport: '#b3261e', vetements: '#2b2b2b', club: '#4b1d6e' }[st.def.kind];
-    x.fillStyle = col; x.fillRect(0, 0, 512, 96);
-    x.fillStyle = '#fff'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(st.def.name, 256, 50);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
-    sign.position.copy(st.door).add(new THREE.Vector3(0, 3.1, 0));
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), new THREE.MeshStandardMaterial({ color: 0x333333 }));
-    post.position.copy(st.door).add(new THREE.Vector3(0, 1.55, 0));
-    // orientation : face à la rue (approximation : face au sud/est selon la tangente du trottoir)
-    const n = this.game.world.graph.nearestEdge(st.door.x, st.door.z, () => true, 20);
-    if (n) { const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }; this.game.world.graph.sample(n.edge, n.s, p); sign.rotation.y = Math.atan2(p.dx, p.dz) + Math.PI / 2; }
-    this.game.scene.add(sign, post);
-  }
-
   // ----------------------------------------------------------------------------------------------
   private async build(st: ShopState): Promise<void> {
     const g = this.game;
@@ -115,10 +201,12 @@ export class Shops {
     st.group = group;
     group.position.copy(st.base);
     const k = st.def.kind;
-    const W = 10, D = 12, H = 3.6;
+    const W = 10, D = 12, H = 3.6; // repère de référence (voir mp)
+    const RW = st.W, RD = st.D;
     const descs: typeof this.colliderDescs = [];
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, collide = false) => {
       const m = new THREE.Mesh(geo, mat);
+      [x, z] = this.mp(st, x, z);
       m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
       group.add(m);
       if (collide) {
@@ -134,14 +222,31 @@ export class Shops {
       sport: { wall: 0x3a3f45, floor: 0x26292c }, vetements: { wall: 0xf4f1ec, floor: 0xa98563 }, club: { wall: 0x16121e, floor: 0x0d0b12 },
     }[k];
     const wall = M(theme.wall, { map: g.mats.textures.plaster, roughness: 0.9 });
-    add(new THREE.BoxGeometry(W, 0.2, D), M(theme.floor), 0, -0.1, 0, true);
-    add(new THREE.BoxGeometry(W, 0.2, D), M(k === 'club' ? 0x050408 : 0xf2f0ea), 0, H + 0.1, 0);
-    add(new THREE.BoxGeometry(0.2, H, D), wall, -W / 2, H / 2, 0, true);
-    add(new THREE.BoxGeometry(0.2, H, D), wall, W / 2, H / 2, 0, true);
-    add(new THREE.BoxGeometry(W, H, 0.2), wall, 0, H / 2, -D / 2, true);
-    add(new THREE.BoxGeometry(W, H, 0.2), wall, 0, H / 2, D / 2, true);
+    add(new THREE.BoxGeometry(RW, 0.2, RD), M(theme.floor), 0, -0.1, 0, true);
+    add(new THREE.BoxGeometry(RW, 0.2, RD), M(k === 'club' ? 0x050408 : 0xf2f0ea), 0, H + 0.1, 0);
+    add(new THREE.BoxGeometry(0.2, H, RD), wall, -W / 2, H / 2, 0, true);
+    add(new THREE.BoxGeometry(0.2, H, RD), wall, W / 2, H / 2, 0, true);
+    add(new THREE.BoxGeometry(RW, H, 0.2), wall, 0, H / 2, -D / 2, true);
+    add(new THREE.BoxGeometry(RW, H, 0.2), wall, 0, H / 2, D / 2, true);
+    const put = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, y, z); group.add(m); return m; };
+    // poutres et piliers porteurs (rez-de-chaussée d'immeuble), répartis selon la taille réelle
+    const beam = M(k === 'club' ? 0x0b0910 : 0xd9d2c4, { roughness: 0.85 });
+    for (let zz = -RD / 2 + 3; zz < RD / 2 - 1; zz += 3.2) (put(new THREE.Mesh(new THREE.BoxGeometry(RW, 0.25, 0.3), beam), 0, H - 0.12, zz));
+    // agrandissement selon la surface réelle : mobilier supplémentaire au centre
+    const extraRows = Math.max(0, Math.floor((RD - 12) / 3));
+    for (let r = 0; r < extraRows; r++) {
+      const zz = 2.5 + r * 3 - (RD - 12) / 2;
+      if (k === 'bar' || k === 'boulangerie') for (const xx of [-2, 2]) {
+        (put(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 16), M(0xdedad2)), xx, 0.75, zz));
+        (put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), M(0x222222)), xx, 0.37, zz));
+      } else if (k === 'superette' || k === 'vetements') {
+        (put(new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 0.7), M(k === 'superette' ? 0xcfd2d4 : 0x8a6a4a)), 0, 0.75, zz));
+      } else if (k === 'sport') {
+        (put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 1.8), M(0x2b2b2b)), -1.5, 0.65, zz), put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 1.8), M(0x2b2b2b)), 1.5, 0.65, zz));
+      }
+    }
     // vitrine côté rue (lumière du jour)
-    add(new THREE.PlaneGeometry(6, 2.2), new THREE.MeshBasicMaterial({ color: k === 'club' ? 0x221133 : 0xcfe6f5 }), 0, 1.6, D / 2 - 0.11).rotation.y = Math.PI;
+    add(new THREE.PlaneGeometry(Math.min(RW - 2, 7), 2.2), new THREE.MeshBasicMaterial({ color: k === 'club' ? 0x221133 : 0xcfe6f5 }), 0, 1.6, D / 2 - 0.11).rotation.y = Math.PI;
     add(new THREE.BoxGeometry(1.2, 2.3, 0.1), M(0x3a2a1a), 0, 1.15, D / 2 - 0.13);
     // comptoir
     const counterMat = M(k === 'bar' || k === 'boulangerie' ? 0x7a5232 : k === 'club' ? 0x2a1f3a : 0xdddddd, { roughness: 0.45 });
@@ -178,7 +283,7 @@ export class Shops {
         const cols = [0xd94f3d, 0x3d7fd9, 0xf2c230, 0x5cb85c, 0xffffff];
         for (let r = 0; r < 3; r++) {
           const x = -3 + r * 3;
-          add(new THREE.BoxGeometry(0.8, 1.8, 5), M(0xcfd2d4, { metalness: 0.3 }), x, 0.9, 1.8, true);
+          add(new THREE.BoxGeometry(0.8, 1.8, 5 * RD / 12), M(0xcfd2d4, { metalness: 0.3 }), x, 0.9, 1.8, true);
           for (let s = 0; s < 3; s++) for (let i = 0; i < 12; i++) add(new THREE.BoxGeometry(0.85, 0.28, 0.3), M(cols[(i + s + r) % cols.length]), x, 0.4 + s * 0.55, -0.3 + i * 0.38);
         }
         add(new THREE.BoxGeometry(0.8, 1.9, 4), M(0xf4f7f8, { metalness: 0.4, roughness: 0.2 }), 4.5, 0.95, 2, true);
@@ -196,7 +301,7 @@ export class Shops {
       case 'vetements': {
         const cols = TINTS.map((t) => t[1]);
         for (const x of [-3, 3]) {
-          add(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), M(0x999999, { metalness: 0.8 }), x, 1.6, 1.5).rotation.x = Math.PI / 2;
+          add(new THREE.CylinderGeometry(0.02, 0.02, 2.4 * RD / 12, 6), M(0x999999, { metalness: 0.8 }), x, 1.6, 1.5).rotation.x = Math.PI / 2;
           for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.5, 0.7, 0.04), M(cols[i % cols.length], { roughness: 0.95 }), x, 1.15, 0.5 + i * 0.25).rotation.y = Math.PI / 2;
         }
         add(new THREE.PlaneGeometry(0.9, 2), M(0xc8d4dc, { metalness: 1, roughness: 0.05 }), -4.88, 1.2, -1).rotation.y = Math.PI / 2;
@@ -228,7 +333,8 @@ export class Shops {
     for (const [m, x, z, h, pose] of staff) {
       try {
         const c = await Character.create(m);
-        c.root.position.set(x, 0, z);
+        const [mx, mz] = this.mp(st, x, z);
+        c.root.position.set(mx, 0, mz);
         c.root.rotation.y = h;
         c.groundAt = null;
         if (pose !== 'none') c.setPose(pose);
@@ -252,7 +358,7 @@ export class Shops {
     g.indoor = true;
     const descs = (st as ShopState & { descs?: ColliderDesc[] }).descs ?? [];
     for (const d of descs) this.colliders.push(g.phys.world.createCollider(RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz).setTranslation(d.x, d.y, d.z).setCollisionGroups(groups(Groups.STATIC, 0xffff))));
-    g.player.teleport(st.base.clone().add(new THREE.Vector3(0, 0.05, 4.6)), Math.PI);
+    g.player.teleport(st.base.clone().add(new THREE.Vector3(0, 0.05, st.D / 2 - 1.4)), Math.PI);
     g.rig.yaw = 0;
     g.rig.distance = 3;
     g.scene.fog = null;
@@ -261,7 +367,7 @@ export class Shops {
       this.audio.setRadio(st.def.kind === 'club' ? 0 : 3);
       this.audio.forceRadio = true;
     }
-    bus.emit('notify', { text: `${st.def.name} — ${st.def.street}${this.owned.has(st.def.id) ? ' (votre commerce)' : ''}`, kind: 'info', ms: 2200 });
+    bus.emit('notify', { text: `${st.def.name} — ${st.def.street}${st.building ? ` · rez-de-chaussée de ${Math.round(st.W * st.D)} m² (emprise IGN, immeuble de ${Math.round(st.building.h)} m)` : ''}${this.owned.has(st.def.id) ? ' (votre commerce)' : ''}`, kind: 'info', ms: 2200 });
   }
 
   exit(): void {
