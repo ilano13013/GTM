@@ -302,7 +302,7 @@ export class Transit implements GameSystem {
   private updatePrompt(): void {
     const g = this.game;
     this.prompt = '';
-    if (this.riding || g.player.vehicle || g.player.dead) return;
+    if (this.riding || g.player.mount || g.player.dead) return;
     const pp = g.player.position;
     for (const r of this.running.values()) {
       if (r.atStop < 0 || r.atStop >= r.pat.p.stops.length - 1) continue;

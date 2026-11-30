@@ -19,6 +19,7 @@ import { MapView } from '../ui/MapView';
 import { Phone } from '../ui/Phone';
 import type { Menu } from '../ui/Menu';
 import { Vehicle, PAINTS } from '../actors/Vehicle';
+import { Ride, RIDE_SPECS, type RideKind } from '../actors/Ride';
 import { lonLatToLocal } from '../world/Landmarks';
 import type { Weather } from '../world/Environment';
 import { EdgeFlag } from '../world/types';
@@ -73,6 +74,23 @@ export class Session {
     this.metro = new MetroRide(g, this.transit, this.ps, this.audio, this.hudRoot);
     this.map.onWaypoint = (x, z) => { this.nav.setTarget(x, z, g.world.graph.streetAt(x, z) || 'Destination'); bus.emit('notify', { text: 'Destination GPS définie.', kind: 'info', ms: 2000 }); };
     this.phone.onCall = (c) => this.call(c);
+    this.phone.onBuyRide = (k) => {
+      const f = g.focus;
+      let pos: THREE.Vector3 | null = null, heading = 0;
+      if (RIDE_SPECS[k].boat) {
+        const ports = Session.PORTS.map(([, lo, la]) => lonLatToLocal(lo, la)).sort((a, b) => Math.hypot(a[0] - f.x, a[1] - f.z) - Math.hypot(b[0] - f.x, b[1] - f.z));
+        const near = this.seaSpotNear(f.x, f.z, 4, 60);
+        if (near) pos = near;
+        else if (ports[0] && Math.hypot(ports[0][0] - f.x, ports[0][1] - f.z) < 1500) pos = this.seaSpotNear(ports[0][0], ports[0][1], 6, 70);
+      } else {
+        const n = g.world.graph.nearestEdge(f.x + 4, f.z + 4, (e) => !!(e.flags & EdgeFlag.Car), 120);
+        if (n) { const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }; g.world.graph.sample(n.edge, n.s, p); pos = new THREE.Vector3(n.px, g.groundY(n.px, n.pz), n.pz); heading = Math.atan2(p.dx, p.dz); }
+      }
+      if (!pos) return false;
+      const r = this.addRide(new Ride(k), pos, heading);
+      this.ps.ownedRides.push(r);
+      return true;
+    };
     this.phone.onBuyProperty = (p) => { this.ps.respawnPoint.set(p.x, g.world.heights.height(p.x, p.z), p.z); void this.save(); };
     this.ps.onDeath = (r) => this.knockOut(r);
     this.police.onBusted = () => this.knockOut('busted');
@@ -168,6 +186,12 @@ export class Session {
       v.fuel = ov.fuel; v.health = ov.health; v.ownedId = ov.id;
       this.ps.ownedVehicles.push(v);
     }
+    for (const or of s.rides ?? []) {
+      if (!(or.kind in RIDE_SPECS)) continue;
+      const r = this.addRide(new Ride(or.kind as RideKind), new THREE.Vector3(or.x, RIDE_SPECS[or.kind as RideKind].boat ? 0.2 : g.world.heights.height(or.x, or.z), or.z), or.heading);
+      r.fuel = or.fuel; r.health = or.health;
+      this.ps.ownedRides.push(r);
+    }
     if (mode === 'libre' && fresh) {
       g.player.ammo = { clip: 12, reserve: 36 };
       this.phone.contacts.push('Inès');
@@ -196,7 +220,7 @@ export class Session {
   async save(): Promise<void> {
     const g = this.game;
     if (!this.started) return;
-    const p = g.player.vehicle ? g.player.vehicle.root.position : g.player.position;
+    const p = g.player.mount ? g.player.mount.root.position : g.player.position;
     const s: SaveGame = {
       version: 1, slot: this.mode, mode: this.mode, savedAt: Date.now(), playTime: g.playTime,
       player: { x: this.interior?.inside ? this.interior.door.x : p.x, y: p.y, z: this.interior?.inside ? this.interior.door.z + 1.5 : p.z, heading: g.player.heading, health: g.player.stats.health, outfit: g.player.outfit },
@@ -204,6 +228,7 @@ export class Session {
       clock: { day: g.clock.day, minutes: g.clock.minutes },
       missions: { completed: [...this.missions.completed], current: null, step: 0 },
       vehicles: this.ps.ownedVehicles.filter((v) => v.hasPhysics).map((v) => ({ id: v.ownedId ?? `own_${v.id}`, model: v.model, color: v.paint, x: v.root.position.x, z: v.root.position.z, heading: v.heading, fuel: v.fuel, health: v.health })),
+      rides: this.ps.ownedRides.map((r) => ({ kind: r.kind, x: r.root.position.x, z: r.root.position.z, heading: r.heading, fuel: r.fuel, health: r.health })),
       stats: { ...this.missions.stats }, properties: [...this.phone.owned], inventory: {}, photos: this.phone.photos.length,
       contactsUnlocked: this.phone.contacts, messages: this.phone.messages.slice(0, 30),
     };
@@ -265,7 +290,81 @@ export class Session {
   private matchOn = false;
 
   /** Voitures garées le long des rues (volables), autour du joueur. */
+  /** Ports réels où des bateaux sont au mouillage. */
+  static PORTS: [string, number, number][] = [
+    ['Vieux-Port', 5.3705, 43.2950], ['Vallon des Auffes', 5.3488, 43.2857], ['Port de la Pointe-Rouge', 5.3672, 43.2447],
+    ['Port des Goudes', 5.3447, 43.2148], ['Port de l\'Estaque', 5.3168, 43.3600], ['Port du Frioul', 5.3080, 43.2803],
+    ['Madrague de Montredon', 5.3570, 43.2292],
+  ];
+  private portBoats = new Map<string, Ride[]>();
+  private rideTimer = 0;
+
+  addRide(r: Ride, pos: THREE.Vector3, heading: number): Ride {
+    r.place(pos, heading);
+    this.game.scene.add(r.root);
+    this.ps.rides.push(r);
+    return r;
+  }
+
+  removeRide(r: Ride): void {
+    r.dispose();
+    this.ps.rides = this.ps.rides.filter((x) => x !== r);
+  }
+
+  /** Point de mer libre près d'un point (pour amarrer un bateau). */
+  seaSpotNear(x: number, z: number, minD = 8, maxD = 80): THREE.Vector3 | null {
+    const w = this.game.world;
+    for (let k = 0; k < 60; k++) {
+      const a = Math.random() * Math.PI * 2, r = minD + Math.random() * (maxD - minD);
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (w.isSea(px, pz) && w.isSea(px + 4, pz) && w.isSea(px - 4, pz) && w.isSea(px, pz + 4) && w.isSea(px, pz - 4)) return new THREE.Vector3(px, 0.2, pz);
+    }
+    return null;
+  }
+
+  private updateRides(dt: number): void {
+    const g = this.game;
+    this.rideTimer -= dt;
+    if (this.rideTimer > 0) return;
+    this.rideTimer = 2;
+    const f = g.focus;
+    const keep = (r: Ride) => r.driver || this.ps.ownedRides.includes(r) || [...this.portBoats.values()].some((l) => l.includes(r));
+    for (const r of [...this.ps.rides]) if (!keep(r) && r.root.position.distanceTo(f) > 230) this.removeRide(r);
+    // bateaux au mouillage dans les ports proches
+    for (const [name, lon, lat] of Session.PORTS) {
+      const [x, z] = lonLatToLocal(lon, lat);
+      const near = Math.hypot(x - f.x, z - f.z) < 450;
+      const list = this.portBoats.get(name);
+      if (near && !list) {
+        const boats: Ride[] = [];
+        for (let k = 0; k < 3; k++) {
+          const p = this.seaSpotNear(x, z, 6, 70);
+          if (!p) break;
+          boats.push(this.addRide(new Ride(k === 2 ? 'semirigide' : 'pointu'), p, Math.random() * Math.PI * 2));
+        }
+        this.portBoats.set(name, boats);
+      } else if (!near && list && Math.hypot(x - f.x, z - f.z) > 700) {
+        for (const b of list) if (!b.driver && !this.ps.ownedRides.includes(b)) this.removeRide(b);
+        this.portBoats.delete(name);
+      }
+    }
+    // deux-roues garés le long des rues
+    const parked = this.ps.rides.filter((r) => !r.spec.boat && !r.driver && !this.ps.ownedRides.includes(r));
+    if (parked.length < 6) {
+      const n = g.world.graph.nearestEdge(f.x + (Math.random() - 0.5) * 200, f.z + (Math.random() - 0.5) * 200, (e) => !!(e.flags & EdgeFlag.Car) && e.width >= 5, 60);
+      if (n && Math.hypot(n.px - f.x, n.pz - f.z) > 35) {
+        const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
+        g.world.graph.sample(n.edge, n.s, p);
+        const off = n.edge.width / 2 - 0.5;
+        const x = p.x - p.dz * off, z = p.z + p.dx * off;
+        const kinds: RideKind[] = ['scooter', 'scooter', 'moto', 'velo'];
+        this.addRide(new Ride(kinds[Math.floor(Math.random() * kinds.length)]), new THREE.Vector3(x, g.groundY(x, z), z), Math.atan2(p.dx, p.dz) + Math.PI / 2);
+      }
+    }
+  }
+
   private updateParked(dt: number): void {
+    this.updateRides(dt);
     const g = this.game;
     this.parkTimer -= dt;
     if (this.parkTimer > 0) return;

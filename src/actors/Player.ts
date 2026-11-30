@@ -6,6 +6,8 @@ import type { Input } from '../core/Input';
 import { Character } from './Character';
 import type { CharacterModel } from '../assets/Assets';
 import type { Vehicle } from './Vehicle';
+import type { Ride } from './Ride';
+import type { Mount } from './Mount';
 
 export interface PlayerStats { health: number; maxHealth: number; armor: number; stamina: number; hunger: number }
 
@@ -25,6 +27,10 @@ export class Player {
   sprinting = false;
   stats: PlayerStats = { health: 100, maxHealth: 100, armor: 0, stamina: 100, hunger: 0 };
   vehicle: Vehicle | null = null;
+  /** deux-roues ou bateau piloté */
+  ride: Ride | null = null;
+  /** monture courante (voiture, deux-roues ou bateau) */
+  get mount(): Mount | null { return this.vehicle ?? this.ride; }
   outfit: CharacterModel = 'm_casual';
   blocking = false;
   dodging = 0;
@@ -78,6 +84,7 @@ export class Player {
 
   get position(): THREE.Vector3 {
     if (this.vehicle) return this.vehicle.root.position.clone();
+    if (this.ride) return this.ride.root.position.clone();
     const t = this.body.translation();
     return new THREE.Vector3(t.x, t.y - HALF - RADIUS, t.z);
   }
@@ -306,7 +313,7 @@ export class Player {
     const absorbed = Math.min(this.stats.armor, amount * 0.6);
     this.stats.armor -= absorbed;
     this.stats.health -= amount - absorbed;
-    if (from && !this.vehicle) {
+    if (from && !this.mount) {
       const d = this.position.sub(from).setY(0).normalize();
       this.velocity.addScaledVector(d, 2.5);
     }
@@ -314,7 +321,7 @@ export class Player {
       this.stats.health = 0;
       this.dead = true;
       this.char.setPose('dead');
-    } else if (amount > 4 && !this.vehicle) this.char.play(Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head', { speed: 1.4 });
+    } else if (amount > 4 && !this.mount) this.char.play(Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head', { speed: 1.4 });
   }
 
   revive(p: THREE.Vector3): void {

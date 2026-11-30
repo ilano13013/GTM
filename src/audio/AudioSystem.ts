@@ -125,7 +125,7 @@ export class AudioSystem implements GameSystem {
     const t = this.ctx.currentTime;
     const paused = g.paused;
     this.ensureEngine();
-    const v = g.player.vehicle;
+    const v = g.player.mount;
     const e = this.engine!;
     const set = (p: AudioParam, val: number, tc = 0.08) => p.setTargetAtTime(val, t, tc);
     if (v && !paused) {

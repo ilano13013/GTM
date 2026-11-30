@@ -106,7 +106,7 @@ export class Police implements GameSystem {
     // interpellation : un agent au contact, joueur à pied et lent
     let close = false;
     for (const u of this.units) for (const o of u.officers) if (o.pos.distanceTo(player.position) < 1.8) close = true;
-    if (close && !player.vehicle && Math.hypot(player.velocity.x, player.velocity.z) < 2.5 && this.level <= 3) {
+    if (close && !player.mount && Math.hypot(player.velocity.x, player.velocity.z) < 2.5 && this.level <= 3) {
       this.arrestProgress += dt;
       if (this.arrestProgress > 2.2) { this.arrestProgress = 0; this.onBusted?.(); }
     } else this.arrestProgress = Math.max(0, this.arrestProgress - dt);
@@ -154,10 +154,10 @@ export class Police implements GameSystem {
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
     car.heading += Math.max(-2 * dt, Math.min(2 * dt, dh));
-    const onFoot = !g.player.vehicle;
+    const onFoot = !g.player.mount;
     let wantSpeed = (8 + this.level * 3) * (Math.abs(dh) > 0.8 ? 0.45 : 1);
     if (onFoot && d < 22) wantSpeed = Math.max(0, (d - 9) * 0.8);
-    if (!onFoot && d < 10) wantSpeed = g.player.vehicle!.speed + 2; // collage / percussion
+    if (!onFoot && d < 10) wantSpeed = g.player.mount!.speed + 2; // collage / percussion
     u.speed += Math.max(-10 * dt, Math.min(5 * dt, wantSpeed - u.speed));
     const nx = car.pos.x + Math.sin(car.heading) * u.speed * dt, nz = car.pos.z + Math.cos(car.heading) * u.speed * dt;
     // évite de traverser les bâtiments

@@ -193,7 +193,7 @@ export class Traffic implements GameSystem {
     const key = (x: number, z: number) => `${Math.floor(x / 25)},${Math.floor(z / 25)}`;
     for (const c of this.cars) { const k = key(c.pos.x, c.pos.z); (grid.get(k) ?? grid.set(k, []).get(k)!).push(c); }
     const player = game.player;
-    const pv = player.vehicle;
+    const pv = player.mount;
     const t = game.time;
     for (const car of [...this.cars]) {
       const dist = car.pos.distanceTo(focus);

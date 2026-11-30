@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/EventBus';
 import { Vehicle } from '../actors/Vehicle';
+import type { Ride } from '../actors/Ride';
 import type { Game, GameSystem } from './Game';
 import type { Traffic } from './Traffic';
 import type { Pedestrians } from './Pedestrians';
@@ -23,6 +24,9 @@ export class PlayerSystem implements GameSystem {
   private enterTimer = 0;
   private pendingVehicle: Vehicle | null = null;
   ownedVehicles: Vehicle[] = [];
+  /** deux-roues et bateaux présents dans le monde (garés, au mouillage, achetés) */
+  rides: Ride[] = [];
+  ownedRides: Ride[] = [];
   respawnPoint = new THREE.Vector3();
   respawnHeading = 0;
   private deathTimer = 0;
@@ -103,6 +107,8 @@ export class PlayerSystem implements GameSystem {
       if (v.fuel <= 0 && Math.random() < 0.005) bus.emit('notify', { text: 'Batterie vide : trouvez une borne de recharge (carte).', kind: 'warn' });
       return;
     }
+    // deux-roues / bateau
+    if (p.ride) { this.updateRide(dt); return; }
     // à pied
     if (this.enterTimer > 0) {
       this.enterTimer -= dt;
@@ -130,6 +136,20 @@ export class PlayerSystem implements GameSystem {
         if (input.wasPressed('interact')) it.action();
         return;
       }
+    }
+    // deux-roues et bateaux
+    let br: Ride | null = null, brd = 3.2;
+    for (const r of this.rides) {
+      if (r.driver) continue;
+      const d = r.root.position.distanceTo(pos);
+      const lim = r.spec.boat ? 5 : 2.6;
+      if (d < Math.min(brd, lim) || (r.spec.boat && d < lim && d < brd + 2)) { brd = d; br = r; }
+    }
+    if (br) {
+      const mine = this.ownedRides.includes(br) || br.kind === 'velo';
+      this.prompt = `F : ${mine ? 'prendre' : 'voler'} ${br.spec.label}`;
+      if (input.wasPressed('enterVehicle')) this.mountRide(br, !mine);
+      return;
     }
     // véhicules du joueur ou garés
     let best: Vehicle | null = null, bd = 3.6;
@@ -217,6 +237,75 @@ export class PlayerSystem implements GameSystem {
     bus.emit('enterVehicle', { id: v.id });
   }
 
+  mountRide(r: Ride, steal: boolean): void {
+    const g = this.game;
+    const p = g.player;
+    if (steal && this.peds.peds.some((x) => x.pos.distanceTo(r.root.position) < 30)) bus.emit('crime', { kind: 'theft', x: r.root.position.x, z: r.root.position.z, severity: 1 });
+    p.ride = r;
+    r.driver = 'player';
+    p.velocity.set(0, 0, 0);
+    p.collider.setEnabled(false);
+    p.char.stopOneShot();
+    p.char.setPose(r.spec.boat ? 'sit' : 'drive');
+    g.rig.vehicleMode = 'chase';
+    g.rig.yaw = r.heading + Math.PI;
+    if (!this.ownedRides.includes(r) && r.kind !== 'velo' && !steal) this.ownedRides.push(r);
+  }
+
+  private updateRide(dt: number): void {
+    const g = this.game;
+    const p = g.player;
+    const r = p.ride!;
+    const input = g.input;
+    const obstacles: { x: number; z: number; r: number }[] = [];
+    for (const c of this.traffic.cars) if (c.pos.distanceTo(r.pos) < 12) obstacles.push({ x: c.pos.x, z: c.pos.z, r: c.v.halfExtents.x });
+    for (const v of g.vehicles) if (v.root.position.distanceTo(r.pos) < 12) obstacles.push({ x: v.root.position.x, z: v.root.position.z, r: v.halfExtents.x });
+    const shock = r.drive(dt, input.throttle, input.brake, -input.moveX, input.isDown('handbrake'), g.phys, g.groundY, (x, z) => g.world.isSea(x, z), obstacles);
+    if (input.wasPressed('lights')) r.setLights(!r.lights);
+    r.horn = input.isDown('horn');
+    if (g.env.night > 0.5 && !r.lights) r.setLights(true);
+    // siège : le personnage suit la monture
+    p.char.root.position.copy(r.seatOffset).applyMatrix4(r.root.matrixWorld);
+    p.char.root.quaternion.copy(r.root.quaternion);
+    p.char.update(dt, 0);
+    // choc violent sur un deux-roues : le pilote est éjecté
+    if (!r.spec.boat && shock > 9) {
+      p.hurt((shock - 9) * 6);
+      g.rig.shake = 0.4;
+      this.dismount(true);
+      return;
+    }
+    if (r.health <= 0 && r.spec.boat) bus.emit('notify', { text: 'Le bateau prend l\'eau !', kind: 'warn', ms: 2000 });
+    this.prompt = r.spec.boat ? 'F : quitter le bateau (au quai ou à la nage)' : 'F : descendre';
+    if (input.wasPressed('enterVehicle') && r.speed < 4) this.dismount(false);
+  }
+
+  dismount(thrown: boolean): void {
+    const g = this.game;
+    const p = g.player;
+    const r = p.ride;
+    if (!r) return;
+    p.ride = null;
+    r.driver = null;
+    r.horn = false;
+    // à côté de la monture ; pour un bateau, sur le quai le plus proche s'il est tout près, sinon à l'eau
+    const side = new THREE.Vector3(Math.cos(r.heading), 0, -Math.sin(r.heading)).multiplyScalar(r.spec.width / 2 + 0.8);
+    let out = r.root.position.clone().add(side);
+    if (r.spec.boat) {
+      for (let d = 2; d <= 8; d += 1.5) for (const sgn of [1, -1]) {
+        const c = r.root.position.clone().addScaledVector(side.clone().normalize(), d * sgn);
+        if (!g.world.isSea(c.x, c.z)) { out = c; d = 99; break; }
+      }
+    }
+    out.y = g.world.isSea(out.x, out.z) ? 0.2 - 1.2 : g.groundY(out.x, out.z);
+    p.collider.setEnabled(true);
+    p.char.setPose('none');
+    p.char.root.quaternion.identity();
+    p.teleport(out, r.heading);
+    if (thrown) { p.velocity.set(Math.sin(r.heading) * 4, 3, Math.cos(r.heading) * 4); p.char.play('Roll'); }
+    g.rig.yaw = r.heading + Math.PI;
+  }
+
   exitVehicle(): void {
     const g = this.game;
     const p = g.player;
@@ -286,6 +375,7 @@ export class PlayerSystem implements GameSystem {
     const g = this.game;
     const p = g.player;
     if (p.vehicle) this.exitVehicle();
+    if (p.ride) this.dismount(false);
     p.revive(this.respawnPoint.clone());
     p.heading = this.respawnHeading;
     g.rig.yaw = this.respawnHeading + Math.PI;

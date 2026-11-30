@@ -39,13 +39,13 @@ export class CameraRig {
     if (Math.abs(dx) + Math.abs(dy) > 0.0005) this.freeLookTimer = 1.6;
     else this.freeLookTimer -= dt;
     if (input.wasPressed('camera')) {
-      if (player.vehicle) this.vehicleMode = this.vehicleMode === 'chase' ? 'interior' : this.vehicleMode === 'interior' ? 'hood' : 'chase';
+      if (player.mount) this.vehicleMode = this.vehicleMode === 'chase' ? 'interior' : this.vehicleMode === 'interior' ? 'hood' : 'chase';
       else this.mode = this.mode === 'third' ? 'first' : 'third';
     }
     if (input.wheel) this.distance = Math.max(2, Math.min(9, this.distance + input.wheel * 0.5));
 
     let fov = baseFov;
-    const v = player.vehicle;
+    const v = player.mount;
     const shakeOff = new THREE.Vector3((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake, 0);
     this.shake = Math.max(0, this.shake - dt * 2);
     if (v) {

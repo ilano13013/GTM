@@ -12,6 +12,7 @@ export interface SaveGame {
   clock: { day: number; minutes: number };
   missions: { completed: string[]; current: string | null; step: number };
   vehicles: { id: string; model: string; color: number; x: number; z: number; heading: number; fuel: number; health: number }[];
+  rides?: { kind: string; x: number; z: number; heading: number; fuel: number; health: number }[];
   stats: Record<string, number>;
   properties: string[];
   inventory: Record<string, number>;

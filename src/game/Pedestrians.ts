@@ -159,7 +159,7 @@ export class Pedestrians implements GameSystem {
       }
     }
     const player = game.player;
-    const pv = player.vehicle;
+    const pv = player.mount;
     const ppos = player.position;
     for (const p of [...this.peds]) {
       const dist = p.pos.distanceTo(focus);
@@ -284,7 +284,7 @@ export class Pedestrians implements GameSystem {
       p.timer = 25;
       return;
     }
-    if (p.aggressive && dmg < 30 && !this.game.player.vehicle) {
+    if (p.aggressive && dmg < 30 && !this.game.player.mount) {
       p.mood = 'fight';
       this.say(p, pick(LINES.bumped));
       p.char.play('Hit_Chest', { speed: 1.4 });

@@ -23,12 +23,20 @@ export class Navigation implements GameSystem {
     this.compute();
   }
 
+  /** voiture, scooter, moto : réseau routier ; vélo et piéton : réseau piéton */
+  private wantMode(): RouteMode {
+    const p = this.game.player;
+    if (p.vehicle) return 'car';
+    if (p.ride && (p.ride.kind === 'scooter' || p.ride.kind === 'moto')) return 'car';
+    return 'walk';
+  }
+
   clear(): void { this.target = null; this.route = null; this.targetLabel = ''; }
 
   compute(): void {
     if (!this.target) return;
     const f = this.game.focus;
-    this.mode = this.game.player.vehicle ? 'car' : 'walk';
+    this.mode = this.wantMode();
     this.route = this.game.world.graph.route(f.x, f.z, this.target.x, this.target.z, this.mode);
     this.recalc = 4;
   }
@@ -55,7 +63,7 @@ export class Navigation implements GameSystem {
     const d = Math.hypot(f.x - this.target.x, f.z - this.target.z);
     if (d < 15) { this.arrived = true; this.remaining = 0; return; }
     this.recalc -= dt;
-    const wantMode: RouteMode = this.game.player.vehicle ? 'car' : 'walk';
+    const wantMode: RouteMode = this.wantMode();
     if (wantMode !== this.mode || (this.recalc <= 0 && this.offRoute() > 25)) this.compute();
     if (this.recalc <= 0) this.recalc = 4;
     // distance restante et prochaine rue

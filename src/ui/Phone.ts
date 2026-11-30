@@ -13,6 +13,7 @@ import type { AudioSystem } from '../audio/AudioSystem';
 import type { MapView } from './MapView';
 import type { Missions } from '../game/Missions';
 import { EdgeFlag } from '../world/types';
+import { RIDE_SPECS, type RideKind } from '../actors/Ride';
 
 export interface Message { from: string; text: string; t: number; read: boolean }
 export interface Post { author: string; text: string; likes: number; t: number; img?: string }
@@ -37,6 +38,7 @@ export class Phone {
   owned = new Set<string>(['panier']);
   onCall: ((contact: string) => void) | null = null;
   onBuyProperty: ((p: Property) => void) | null = null;
+  onBuyRide: ((k: RideKind) => boolean) | null = null;
   photographed = new Set<string>();
 
   constructor(private game: Game, private nav: Navigation, private transit: Transit, private ps: PlayerSystem, private audio: AudioSystem, private map: MapView, private missions: () => Missions, parent: HTMLElement) {
@@ -178,7 +180,17 @@ export class Phone {
       case 'cars': {
         const models = CAR_MODELS.filter((m) => SPECS[m].price > 0);
         h(`<p class="ph-note">Véhicules livrés au parking le plus proche. Marques fictives.</p><ul class="ph-list">${models.map((m) => `<li><span>${SPECS[m].label}<small>${SPECS[m].category} · ${Math.round(SPECS[m].maxSpeed * 3.6)} km/h</small></span><button data-m="${m}">${SPECS[m].price.toLocaleString('fr-FR')} €</button></li>`).join('')}</ul>`);
+        const rides = (Object.keys(RIDE_SPECS) as RideKind[]).filter((k) => RIDE_SPECS[k].price > 0);
+        this.el.querySelector('.ph-list')!.insertAdjacentHTML('beforeend', rides.map((k) => `<li><span>${RIDE_SPECS[k].label}<small>${RIDE_SPECS[k].boat ? 'bateau · livré au port le plus proche' : 'deux-roues'} · ${Math.round(RIDE_SPECS[k].maxSpeed * 3.6)} km/h</small></span><button data-k="${k}">${RIDE_SPECS[k].price.toLocaleString('fr-FR')} €</button></li>`).join(''));
         btn('button[data-m]', (el) => this.buyCar(el.dataset.m as CarModel));
+        btn('button[data-k]', (el) => {
+          const k = el.dataset.k as RideKind, sp = RIDE_SPECS[k];
+          if (g.economy.cash + g.economy.bank < sp.price) { bus.emit('notify', { text: 'Fonds insuffisants.', kind: 'warn' }); return; }
+          if (!this.onBuyRide?.(k)) { bus.emit('notify', { text: sp.boat ? 'Aucun port à moins de 1,5 km : rapprochez-vous de la mer.' : 'Livraison impossible ici.', kind: 'warn' }); return; }
+          g.economy.pay(sp.price, `Achat : ${sp.label}`);
+          bus.emit('notify', { text: `${sp.label} livré à proximité !`, kind: 'money' });
+          this.toggle(false);
+        });
         break;
       }
       case 'estate':

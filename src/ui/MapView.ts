@@ -136,7 +136,7 @@ export class MapView {
     const g = this.game;
     const f = g.focus;
     const yaw = g.rig.yaw;
-    const speed = g.player.vehicle?.speed ?? 0;
+    const speed = g.player.mount?.speed ?? 0;
     const scale = 1.25 - Math.min(0.6, speed / 40); // px d'écran par mètre : zoom arrière en voiture
     c.save();
     c.clearRect(0, 0, W, W);
@@ -190,7 +190,7 @@ export class MapView {
     // joueur
     c.save();
     c.translate(W / 2, W / 2);
-    const ph = g.player.vehicle ? g.player.vehicle.heading : g.player.heading;
+    const ph = g.player.mount ? g.player.mount.heading : g.player.heading;
     c.rotate(-(ph - (yaw)) + Math.PI);
     c.fillStyle = '#f2b632'; c.strokeStyle = '#000'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(0, -18); c.lineTo(12, 14); c.lineTo(0, 7); c.lineTo(-12, 14); c.closePath(); c.fill(); c.stroke();
@@ -297,7 +297,7 @@ export class MapView {
     const f = g.focus;
     const [px, pz] = P(f.x, f.z);
     c.save(); c.translate(px, pz);
-    c.rotate(-(g.player.vehicle ? g.player.vehicle.heading : g.player.heading) + Math.PI);
+    c.rotate(-(g.player.mount ? g.player.mount.heading : g.player.heading) + Math.PI);
     c.fillStyle = '#f2b632'; c.strokeStyle = '#000'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 10); c.lineTo(0, 5); c.lineTo(-8, 10); c.closePath(); c.fill(); c.stroke();
     c.restore();

@@ -153,7 +153,7 @@ export class Game {
   }
 
   private distToChunk(i: number, j: number): number {
-    const p = this.player.vehicle ? this.player.vehicle.root.position : this.player.position;
+    const p = this.player.mount ? this.player.mount.root.position : this.player.position;
     const S = this.world.meta.chunkSize;
     const dx = Math.max(i * S - p.x, 0, p.x - (i + 1) * S), dz = Math.max(j * S - p.z, 0, p.z - (j + 1) * S);
     return Math.hypot(dx, dz);
@@ -227,7 +227,7 @@ export class Game {
   /** Position de référence du joueur (à pied ou en véhicule). */
   get focus(): THREE.Vector3 {
     if (!this.player?.body) return this.menuCamera?.target ?? new THREE.Vector3();
-    return this.player.vehicle ? this.player.vehicle.root.position.clone() : this.player.position;
+    return this.player.mount ? this.player.mount.root.position.clone() : this.player.position;
   }
 
   addVehicle(v: Vehicle): Vehicle {

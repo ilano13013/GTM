@@ -136,7 +136,7 @@ export class HUD {
       }
     }
     // véhicule
-    const v = p.vehicle;
+    const v = p.mount;
     this.el.speedo.classList.toggle('hidden', !v);
     if (v) {
       this.el.kmh.textContent = String(Math.round(Math.abs(v.forwardSpeed) * 3.6));

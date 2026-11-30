@@ -109,7 +109,7 @@ export class Interior {
 
   enter(): void {
     const g = this.game;
-    if (g.player.vehicle) return;
+    if (g.player.mount) return;
     this.inside = true;
     g.indoor = true;
     this.group.visible = true;
