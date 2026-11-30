@@ -276,6 +276,7 @@ export class PlayerSystem implements GameSystem {
     if (steal && this.peds.peds.some((x) => x.pos.distanceTo(r.root.position) < 30)) bus.emit('crime', { kind: 'theft', x: r.root.position.x, z: r.root.position.z, severity: 1 });
     p.ride = r;
     r.driver = 'player';
+    r.enablePhysics(g.phys);
     p.velocity.set(0, 0, 0);
     p.collider.setEnabled(false);
     p.char.stopOneShot();
@@ -321,6 +322,7 @@ export class PlayerSystem implements GameSystem {
     p.ride = null;
     r.driver = null;
     r.horn = false;
+    r.disablePhysics();
     // à côté de la monture ; pour un bateau, sur le quai le plus proche s'il est tout près, sinon à l'eau
     const side = new THREE.Vector3(Math.cos(r.heading), 0, -Math.sin(r.heading)).multiplyScalar(r.spec.width / 2 + 0.8);
     let out = r.root.position.clone().add(side);
