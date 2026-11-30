@@ -226,6 +226,8 @@ export class Activities {
     (this.gauge.firstChild as HTMLElement).style.width = `${v * 100}%`;
   }
 
+  get places(): { name: string; x: number; z: number }[] { return this.terrains.map((t) => ({ name: t.name, x: t.c.x, z: t.c.z })); }
+
   get busy(): boolean { return !!this.game_ || !!this.fishing; }
 
   update(dt: number): void {

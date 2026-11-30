@@ -41,6 +41,8 @@ export class Phone {
   onBuyProperty: ((p: Property) => void) | null = null;
   onBuyRide: ((k: RideKind) => boolean) | null = null;
   shops: Shops | null = null;
+  /** lieux d'activités (terrains de foot, boulodromes) ajoutés au GPS */
+  extraPlaces: (() => [string, number, number][]) | null = null;
   photographed = new Set<string>();
 
   constructor(private game: Game, private nav: Navigation, private transit: Transit, private ps: PlayerSystem, private audio: AudioSystem, private map: MapView, private missions: () => Missions, parent: HTMLElement) {
@@ -137,6 +139,7 @@ export class Phone {
         const items: [string, number, number][] = [
           ...lm.map((l) => [l.name, l.x, l.z] as [string, number, number]),
           ...this.transit.metroStations.map((m) => [`Métro ${m.name}`, m.x, m.z] as [string, number, number]),
+          ...(this.extraPlaces?.() ?? []),
           ...(g.world.meta.sites ?? []).map((x) => [`${x.k === 'plage' ? '🏖️' : x.k === 'calanque' ? '🪨' : '🔭'} ${x.name}`, x.x, x.z] as [string, number, number]),
           ...this.properties.filter((p) => this.owned.has(p.id)).map((p) => [`🏠 ${p.name}`, p.x, p.z] as [string, number, number]),
           ...(this.shops?.list ?? []).map((s) => [`🛍️ ${s.def.name}`, s.door.x, s.door.z] as [string, number, number]),

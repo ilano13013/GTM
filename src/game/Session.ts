@@ -14,6 +14,7 @@ import { Interior } from './Interior';
 import { Shops } from './Shops';
 import { Routines } from './Routines';
 import { Activities } from './Activities';
+import { Football } from './Football';
 import { MetroRide } from './MetroRide';
 import { emptySave } from './GameState';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -44,6 +45,7 @@ export class Session {
   shops!: Shops;
   routines!: Routines;
   activities!: Activities;
+  football!: Football;
   metro!: MetroRide;
   mode: 'histoire' | 'libre' = 'libre';
   private paused = false;
@@ -188,6 +190,8 @@ export class Session {
     this.shops.onChange = () => void this.save();
     this.routines ??= new Routines(g, this.peds, this.transit, () => this.shops);
     this.activities = new Activities(g, this.ps);
+    this.football = new Football(g, this.ps);
+    this.phone.extraPlaces = () => [...this.football.sites.map((x) => [`⚽ ${x.name}`, x.x, x.z] as [string, number, number]), ...this.activities.places.map((x) => [`🎯 Pétanque — ${x.name}`, x.x, x.z] as [string, number, number])];
     this.activities.hasRod = (s.inventory?.rod ?? 0) > 0;
     this.shops.onRod = () => { this.activities.hasRod = true; };
     this.phone.shops = this.shops;
@@ -308,6 +312,7 @@ export class Session {
     this.shops?.update(dt);
     this.routines?.update(dt);
     this.activities?.update(dt);
+    this.football?.update(dt);
     if (g.input.wasPressed('medkit')) this.shops?.useMedkit();
   }
   private radioAuto = false;
