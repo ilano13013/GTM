@@ -2,6 +2,7 @@
 // discutent, réagissent à la météo, aux crimes, aux véhicules et au joueur. Dialogues originaux en français.
 import * as THREE from 'three';
 import { Character } from '../actors/Character';
+import { Ragdoll } from '../actors/Ragdoll';
 import type { CharacterModel } from '../assets/Assets';
 import { EdgeFlag } from '../world/types';
 import type { Edge } from '../world/RoadGraph';
@@ -300,8 +301,13 @@ export class Pedestrians implements GameSystem {
     p.health -= dmg;
     if (p.health <= 0) {
       p.mood = 'dead';
-      p.char.setPose('dead');
       p.timer = 25;
+      // ragdoll : impulsion dans la direction du coup (plus forte si véhicule)
+      const away = p.pos.clone().sub(from).setY(0);
+      if (away.lengthSq() < 1e-4) away.set(Math.sin(p.heading), 0, Math.cos(p.heading));
+      away.normalize().multiplyScalar(Math.min(9, 1.5 + dmg * 0.06));
+      away.y = Math.min(4, dmg * 0.03);
+      if (!Ragdoll.create(p.char, this.game.phys, away)) p.char.setPose('dead');
       return;
     }
     if (p.aggressive && dmg < 30 && !this.game.player.mount) {
@@ -384,6 +390,7 @@ export class Pedestrians implements GameSystem {
   }
 
   remove(p: Ped): void {
+    p.char.ragdoll?.release();
     p.work = false;
     p.dest = null;
     p.char.root.removeFromParent();

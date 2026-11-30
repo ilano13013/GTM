@@ -2,6 +2,7 @@
 // combat contre les PNJ, dégâts, mort et réapparition, recharge aux bornes IGN, invites d'interaction.
 import * as THREE from 'three';
 import { bus } from '../core/EventBus';
+import { Groups, groups } from '../physics/Physics';
 import { Vehicle } from '../actors/Vehicle';
 import type { Ride } from '../actors/Ride';
 import type { Game, GameSystem } from './Game';
@@ -114,12 +115,43 @@ export class PlayerSystem implements GameSystem {
       this.enterTimer -= dt;
       if (this.enterTimer <= 0 && this.pendingVehicle) this.finishEnter(this.pendingVehicle);
     } else {
+      if (input.wasPressed('cover')) this.toggleCover();
+      if (p.cover && !this.coverStillValid()) p.cover = null;
       p.update(dt, input, g.rig.yaw, g.groundY);
     }
     p.stats.hunger = Math.min(100, p.stats.hunger + dt * 0.012);
     if (p.stats.hunger > 90 && p.stats.health > 30) p.stats.health -= dt * 0.15;
     if (p.stats.health < p.stats.maxHealth && p.stats.hunger < 60) p.stats.health = Math.min(p.stats.maxHealth, p.stats.health + dt * 0.25);
     this.updatePrompts();
+  }
+
+  /** Cherche un abri (mur, voiture) autour du joueur et s'y plaque ; second appui : quitte l'abri. */
+  toggleCover(): boolean {
+    const g = this.game, p = g.player;
+    if (p.cover) { p.cover = null; return false; }
+    if (p.swimming || p.mount || !g.phys.isReady) return false;
+    const pos = p.position;
+    const filter = groups(0xffff, Groups.STATIC | Groups.VEHICLE);
+    let best: { d: number; dir: THREE.Vector3 } | null = null;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const dx = Math.sin(a), dz = Math.cos(a);
+      const hit = g.phys.ray(pos.x, pos.y + 0.5, pos.z, dx, 0, dz, 1.8, filter);
+      if (hit && (!best || hit.toi < best.d)) best = { d: hit.toi, dir: new THREE.Vector3(dx, 0, dz) };
+    }
+    if (!best) { bus.emit('notify', { text: 'Aucun abri à proximité (mur, voiture…).', kind: 'info', ms: 1200 }); return false; }
+    const high = g.phys.ray(pos.x, pos.y + 1.5, pos.z, best.dir.x, 0, best.dir.z, best.d + 0.4, filter);
+    const target = pos.clone().addScaledVector(best.dir, best.d - 0.42);
+    p.teleport(target);
+    p.cover = { normal: best.dir.clone().negate(), low: !high };
+    p.heading = Math.atan2(-best.dir.x, -best.dir.z);
+    return true;
+  }
+
+  private coverStillValid(): boolean {
+    const g = this.game, p = g.player, c = p.cover!;
+    const pos = p.position;
+    return !!g.phys.ray(pos.x, pos.y + 0.5, pos.z, -c.normal.x, 0, -c.normal.z, 1.1, groups(0xffff, Groups.STATIC | Groups.VEHICLE));
   }
 
   private updatePrompts(): void {

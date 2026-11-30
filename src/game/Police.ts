@@ -3,6 +3,7 @@
 // Aucun protocole réel n'est reproduit ; les unités et leurs véhicules sont des créations du jeu.
 import * as THREE from 'three';
 import { bus } from '../core/EventBus';
+import { Groups, groups } from '../physics/Physics';
 import { Character } from '../actors/Character';
 import { EdgeFlag } from '../world/types';
 import type { AICar, Traffic } from './Traffic';
@@ -228,8 +229,15 @@ export class Police implements GameSystem {
       o.cd = 1.4 + Math.random();
       o.char.setPose('aim');
       o.char.play('Pistol_Shoot');
-      const dir = to.clone().normalize();
-      if (!g.phys.ray(o.pos.x, o.pos.y + 1.4, o.pos.z, dir.x, 0, dir.z, d - 0.5) && Math.random() < 0.45) g.player.hurt(6 + this.level * 2, o.pos);
+      // ligne de tir vers le buste du joueur (plus bas s'il est accroupi à couvert)
+      const pp = g.player.position;
+      const chest = pp.y + (g.player.crouching ? 0.7 : 1.3);
+      const aim = new THREE.Vector3(pp.x - o.pos.x, chest - (o.pos.y + 1.4), pp.z - o.pos.z);
+      const len = aim.length();
+      aim.normalize();
+      const blocked = g.phys.ray(o.pos.x, o.pos.y + 1.4, o.pos.z, aim.x, aim.y, aim.z, len - 0.4, groups(0xffff, Groups.STATIC | Groups.VEHICLE));
+      const chance = g.player.cover ? 0.15 : 0.45;
+      if (!blocked && Math.random() < chance) g.player.hurt(6 + this.level * 2, o.pos);
     } else if (this.level < 3) o.char.setPose('none');
     o.char.update(dt, speed, { grounded: true });
   }

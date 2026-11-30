@@ -24,6 +24,8 @@ export class Player {
   grounded = true;
   swimming = false;
   crouching = false;
+  /** à couvert contre un mur ou un véhicule : normale (vers l'extérieur) et hauteur de l'abri */
+  cover: { normal: THREE.Vector3; low: boolean } | null = null;
   sprinting = false;
   stats: PlayerStats = { health: 100, maxHealth: 100, armor: 0, stamina: 100, hunger: 0 };
   vehicle: Vehicle | null = null;
@@ -141,11 +143,19 @@ export class Player {
     if (mag > 1e-3) { mx /= Math.hypot(mx, my); my /= Math.hypot(mx, my) || 1; }
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
     const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
-    const dirX = fwdX * my + rightX * mx, dirZ = fwdZ * my + rightZ * mx;
-    const dl = Math.hypot(dirX, dirZ);
+    let dirX = fwdX * my + rightX * mx, dirZ = fwdZ * my + rightZ * mx;
+    let dl = Math.hypot(dirX, dirZ);
 
-    this.crouching = !this.swimming && input.isDown('crouch');
     this.aiming = this.weapon === 'pistolet' && input.isDown('aim') && !this.swimming;
+    // à couvert : accroupi sauf pour viser au-dessus d'un abri bas ; on longe l'abri
+    this.crouching = !this.swimming && (input.isDown('crouch') || (!!this.cover && !(this.aiming && this.cover.low)));
+    if (this.cover) {
+      const n = this.cover.normal;
+      const along = dirX * -n.z + dirZ * n.x;
+      const out = dirX * n.x + dirZ * n.z;
+      if (out > 0.85 && mag > 0.5 && !this.aiming) this.cover = null;
+      else { mx = 0; my = 0; dirX = -n.z * along; dirZ = n.x * along; dl = Math.hypot(dirX, dirZ); }
+    }
     this.blocking = this.weapon === 'poings' && input.isDown('aim') && !this.swimming && this.grounded;
     const wantSprint = input.isDown('sprint') && mag > 0.2 && !this.crouching && !this.aiming;
     this.sprinting = wantSprint && this.stats.stamina > 2;
@@ -164,6 +174,7 @@ export class Player {
 
     // orientation : vers le déplacement, ou vers la caméra en visée
     if (this.aiming || this.blocking) this.heading = camYaw + Math.PI;
+    else if (this.cover && dl < 0.1) this.heading += ((Math.atan2(this.cover.normal.x, this.cover.normal.z) - this.heading + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
     else if (dl > 1e-3 && mag > 0.1) {
       const want = Math.atan2(dirX, dirZ);
       let d = want - this.heading;

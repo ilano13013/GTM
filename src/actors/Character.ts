@@ -1,6 +1,7 @@
 // Personnage animé (joueur et PNJ) : modèle Quaternius CC0 + animations UAL retargetées,
 // mélange de locomotion, actions ponctuelles, poses (conduite, assis, nage) et IK de jambes (pieds au sol).
 import * as THREE from 'three';
+import type { Ragdoll } from './Ragdoll';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Assets, CHARACTER_MODELS, type CharacterModel } from '../assets/Assets';
 import { inPlace, retargetClips } from '../assets/Retarget';
@@ -28,12 +29,14 @@ export class Character {
   private oneShotEnd = 0;
   pose: Pose = 'none';
   speed = 0;
-  private bones: Record<string, THREE.Bone | undefined> = {};
+  bones: Record<string, THREE.Bone | undefined> = {};
   headMeshes: THREE.Object3D[] = [];
   height = TARGET_HEIGHT;
   private time = 0;
   ikEnabled = true;
   groundAt: ((x: number, z: number) => number) | null = null;
+  /** ragdoll physique actif (l'animation est alors suspendue) */
+  ragdoll: Ragdoll | null = null;
   lodSkip = 0;
   private lodCounter = 0;
   private hipsOffset = 0;
@@ -136,6 +139,7 @@ export class Character {
   update(dt: number, speed: number, opts: { grounded?: boolean; swimming?: boolean; crouch?: boolean } = {}): void {
     this.time += dt;
     this.speed = speed;
+    if (this.ragdoll) { this.ragdoll.sync(dt); return; }
     if (this.lodSkip > 0) {
       this.lodCounter++;
       if (this.lodCounter <= this.lodSkip) { this.accDt += dt; return; }
