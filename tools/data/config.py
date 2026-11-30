@@ -28,6 +28,12 @@ ZONES = {
         "bbox": (5.3520, 43.2800, 5.3920, 43.3080),
         "label": "Vieux-Port, Panier, Canebière, Noailles, Notre-Dame de la Garde",
     },
+    # Phase 2 : centre-ville élargi — Joliette / Euroméditerranée (Arenc, tour CMA CGM), Belle de Mai,
+    # Longchamp, la Plaine, Cours Julien, Castellane, Prado, Vélodrome, Endoume, Catalans.
+    "centre": {
+        "bbox": (5.3450, 43.2660, 5.4050, 43.3180),
+        "label": "Centre-ville : Vieux-Port, Joliette, Belle de Mai, Longchamp, Castellane, Prado, Vélodrome",
+    },
     # Emprise de la commune de Marseille (16 arrondissements, ~240 km²).
     "marseille": {
         "bbox": (5.2280, 43.1690, 5.5330, 43.3920),

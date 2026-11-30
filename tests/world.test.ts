@@ -7,7 +7,7 @@ import { gridHeight, decodeInt16 } from '../src/world/Heightfield';
 import type { ChunkData, GraphData, WorldMeta, TransitData } from '../src/world/types';
 import { EdgeFlag } from '../src/world/types';
 
-const D = path.resolve(__dirname, '../public/data/phase1');
+const D = path.resolve(__dirname, '../public/data/centre');
 const world = JSON.parse(fs.readFileSync(path.join(D, 'world.json'), 'utf8')) as WorldMeta;
 const graphData = JSON.parse(fs.readFileSync(path.join(D, 'graph.json'), 'utf8')) as GraphData;
 const graph = new RoadGraph(graphData);
@@ -199,5 +199,54 @@ describe('transports RTM (GTFS)', () => {
     const dur = pat.offsets[pat.offsets.length - 1];
     expect(dur).toBeGreaterThan(60);
     expect(dur).toBeLessThan(900);
+  });
+});
+
+describe('phase 2 : centre-ville élargi', () => {
+  const lm = (k: string) => world.landmarks.find((l) => l.key === k)!;
+  it('couvre Euroméditerranée, Longchamp et le Vélodrome', () => {
+    const b = world.bounds;
+    expect((b.maxX - b.minX) * (b.maxZ - b.minZ) / 1e6).toBeGreaterThan(25);
+    expect(world.stats.buildings).toBeGreaterThan(60000);
+    for (const k of ['cma_cgm', 'marseillaise', 'longchamp', 'velodrome', 'terrasses_port']) expect(lm(k).matched).toBe(true);
+  });
+
+  it('la tour CMA CGM mesure ≈ 144 m (hauteur IGN) à sa position réelle', () => {
+    const t = lm('cma_cgm');
+    expect(t.height!).toBeGreaterThan(130);
+    const [x, z] = local(5.36576, 43.31507);
+    expect(Math.hypot(t.x - x, t.z - z)).toBeLessThan(3);
+  });
+
+  it('le Vélodrome est un anneau (cour intérieure conservée)', () => {
+    const v = lm('velodrome');
+    expect(v.len!).toBeGreaterThan(200);
+    let found = false;
+    for (const f of fs.readdirSync(path.join(D, 'chunks'))) {
+      const c = JSON.parse(fs.readFileSync(path.join(D, 'chunks', f), 'utf8')) as ChunkData;
+      for (const bb of c.b ?? []) if (bb.s === 'velodrome' && bb.hl?.length) found = true;
+      if (found) break;
+    }
+    expect(found).toBe(true);
+  });
+
+  it('itinéraire Vieux-Port → Vélodrome ≈ 3 à 6 km par la route', () => {
+    const v = lm('velodrome');
+    const [ax, az] = local(5.3752, 43.2955);
+    const r = graph.route(ax, az, v.cx ?? v.x, v.cz ?? v.z, 'car');
+    expect(r).not.toBeNull();
+    expect(r!.length).toBeGreaterThan(3000);
+    expect(r!.length).toBeLessThan(6500);
+  });
+
+  it('Castellane est desservie par M1 et M2', () => {
+    const lines = new Set<string>();
+    for (const p of transit.patterns) {
+      const r = transit.routes[p.route];
+      if (r.type !== 'metro') continue;
+      if (p.stops.some((s) => transit.stops[s].name === 'Castellane')) lines.add(r.short);
+    }
+    expect(lines.has('M1')).toBe(true);
+    expect(lines.has('M2')).toBe(true);
   });
 });

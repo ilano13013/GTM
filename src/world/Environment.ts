@@ -162,7 +162,7 @@ export class Environment {
     worldUniforms.uNight.value = THREE.MathUtils.smoothstep(this.night, 0.35, 0.9);
     // fenêtres allumées : plus nombreuses en soirée qu'en fin de nuit
     const h = hours;
-    worldUniforms.uLitRatio.value = h > 17 || h < 1 ? 0.55 : h < 6 ? 0.15 : 0.35;
+    worldUniforms.uLitRatio.value = h > 17 || h < 1 ? 0.32 : h < 6 ? 0.08 : 0.2;
 
     const u = this.sky.material.uniforms;
     const elevForSky = Math.max(elevation, -0.12);

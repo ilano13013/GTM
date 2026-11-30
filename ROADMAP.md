@@ -5,10 +5,12 @@ Zone réelle de 10 km² (Vieux-Port, Panier, Canebière, Noailles, Joliette, Not
 
 Reste à faire pour clore la phase : mesures de performance sur GPU réel, test manette sur matériel, vérification automatisée des missions 2–3 et des emplois.
 
-## Phase 2 — Extension du centre-ville
-- Générer la Belle de Mai, la Plaine, le Cours Julien complet, Castellane–Prado (agrandissement de l'emprise `phase1` ou zone `centre`).
-- Quais et intérieurs de stations de métro génériques, tunnels routiers (Prado-Carénage, Vieux-Port).
-- Import OpenStreetMap (commerces, feux, passages piétons, arbres d'alignement) si l'accès réseau le permet.
+## Phase 2 — Extension du centre-ville ✅ (version 0.2.0)
+Fait : zone « centre » de 28 km² (Joliette/Euroméditerranée, Belle de Mai, Longchamp, la Plaine, Cours Julien, Castellane, Prado, Vélodrome, Endoume, Catalans), 74 lignes RTM, tours d'Euroméditerranée, Vélodrome, cours intérieures, quais de métro génériques, soirs de match, identité sonore des quartiers, missions 2–3 et emplois vérifiés.
+
+Reporté :
+- Tunnels routiers (Prado-Carénage, Vieux-Port, Saint-Laurent) : géométrie souterraine non documentée dans les données utilisées.
+- Import OpenStreetMap (commerces, feux, passages piétons, arbres d'alignement) : Overpass et Geofabrik toujours injoignables depuis l'environnement de construction.
 - Format binaire des chunks, textures KTX2.
 
 ## Phase 3 — Marseille complète

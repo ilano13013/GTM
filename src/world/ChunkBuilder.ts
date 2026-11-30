@@ -38,6 +38,7 @@ export const STYLE_ID: Record<string, number> = {
   notre_dame_garde: 8, major: 8, fort_saint_jean: 4, fort_saint_nicolas: 4, abbaye_saint_victor: 4, pharo: 3,
   saint_charles: 3, hotel_de_ville: 3, palais_bourse: 3, saint_ferreol: 3, vieille_charite: 3, opera: 3,
   prefecture: 3, reformes: 3, villa_mediterranee: 2, docks: 5,
+  glass: 9, terrasses_port: 2, silo: 5, longchamp: 3, sacre_coeur: 3, joliette_docks_sud: 1, velodrome: 10,
 };
 
 // Teintes d'enduits marseillais (ocres, crèmes, roses, sienne) ; pierre calcaire ; béton.
@@ -51,6 +52,8 @@ const PALETTE: Record<number, [number, number, number][]> = {
   6: [[0.82, 0.78, 0.7], [0.75, 0.72, 0.68]],
   7: [[0.36, 0.37, 0.38]],
   8: [[0.93, 0.9, 0.84]],
+  9: [[0.55, 0.66, 0.78], [0.62, 0.7, 0.76], [0.5, 0.58, 0.66]],
+  10: [[0.95, 0.95, 0.94]],
 };
 
 class Buf {
@@ -144,10 +147,11 @@ export function offsetRing(p: number[], d: number): number[] {
   return out;
 }
 
-function triangulate(ring: number[]): number[] {
+function triangulate(ring: number[], holes: number[][] = []): number[] {
   const contour: Vector2[] = [];
   for (let i = 0; i < ring.length; i += 2) contour.push(new Vector2(ring[i], ring[i + 1]));
-  const tris = ShapeUtils.triangulateShape(contour, []);
+  const hv = holes.map((h) => { const a: Vector2[] = []; for (let i = 0; i < h.length; i += 2) a.push(new Vector2(h[i], h[i + 1])); return a; });
+  const tris = ShapeUtils.triangulateShape(contour, hv);
   const out: number[] = [];
   for (const t of tris) out.push(t[0], t[1], t[2]);
   return out;
@@ -212,10 +216,18 @@ export function buildChunk(c: ChunkData): ChunkGeometry {
     const cr = col[0] * tint, cg = col[1] * tint, cb = col[2] * tint;
     const yb = b.y - 1.5, yt = b.y + b.h;
     const shop = b.u === 'Com' || style === 1 ? 1 : 0;
+    // cours intérieures : orientation inverse (la face extérieure du mur regarde la cour)
+    const holes = (b.hl ?? []).map((h) => {
+      let r = h.map((v) => v / 10);
+      if (signedArea(r) < 0) { const r2: number[] = []; for (let k = r.length / 2 - 1; k >= 0; k--) r2.push(r[k * 2], r[k * 2 + 1]); r = r2; }
+      return r;
+    }).filter((r) => r.length >= 6);
     // murs
-    for (let k = 0; k < n; k++) {
-      const k2 = (k + 1) % n;
-      const ax = ring[k * 2], az = ring[k * 2 + 1], bx = ring[k2 * 2], bz = ring[k2 * 2 + 1];
+    for (const wr of [ring, ...holes]) {
+    const wn = wr.length / 2;
+    for (let k = 0; k < wn; k++) {
+      const k2 = (k + 1) % wn;
+      const ax = wr[k * 2], az = wr[k * 2 + 1], bx = wr[k2 * 2], bz = wr[k2 * 2 + 1];
       const dx = bx - ax, dz = bz - az;
       const len = Math.hypot(dx, dz);
       if (len < 0.05) continue;
@@ -230,9 +242,10 @@ export function buildChunk(c: ChunkData): ChunkGeometry {
       colI.push(cb2, cb2 + 1, cb2 + 2, cb2, cb2 + 2, cb2 + 3);
       if (style <= 1 && b.h > 6) windowsLit += Math.floor(len / 3) * Math.floor(b.h / 3);
     }
+    }
     // toit
     const area = -signedArea(ring);
-    const pitched = (style === 0 || style === 1) && area > 20 && area < 3000 && n <= 48 && b.h >= 5;
+    const pitched = !holes.length && (style === 0 || style === 1) && area > 20 && area < 3000 && n <= 48 && b.h >= 5;
     let roofDone = false;
     const roofCol = style === 0 || style === 1 ? [0.78, 0.45, 0.33] : style === 2 ? [0.55, 0.56, 0.57] : style === 7 ? [0.3, 0.3, 0.3] : [0.68, 0.64, 0.58];
     const rt = 0.92 + seed * 0.16;
@@ -277,10 +290,11 @@ export function buildChunk(c: ChunkData): ChunkGeometry {
       }
     }
     if (!roofDone) {
-      const tri = triangulate(ring);
+      const tri = triangulate(ring, holes);
       const base = roofs.count;
       const kind = style === 0 && b.h < 12 ? 1 : 0;
-      for (let k = 0; k < n; k++) pushRoofV(ring[k * 2], yt, ring[k * 2 + 1], 0, 1, 0, ring[k * 2], ring[k * 2 + 1], kind);
+      const all = [ring, ...holes].flat();
+      for (let k = 0; k < all.length / 2; k++) pushRoofV(all[k * 2], yt, all[k * 2 + 1], 0, 1, 0, all[k * 2], all[k * 2 + 1], kind);
       for (let t = 0; t < tri.length; t += 3) roofs.idx.push(base + tri[t], base + tri[t + 2], base + tri[t + 1]);
     }
   }

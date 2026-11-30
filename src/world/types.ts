@@ -1,7 +1,11 @@
 // Formats des données générées par tools/data/*.py (voir ARCHITECTURE.md).
 // Coordonnées monde : x = est (m), y = altitude NGF (m), z = -nord (m). Origine : Vieux-Port.
 
-export interface Landmark { key: string; name: string; x: number; z: number; y: number; matched: boolean; height: number | null }
+export interface Landmark {
+  key: string; name: string; x: number; z: number; y: number; matched: boolean; height: number | null;
+  /** emprise IGN : rectangle orienté (longueur, largeur, cap du grand axe), centroïde */
+  len?: number; wid?: number; ang?: number; cx?: number; cz?: number;
+}
 export interface Poi { name: string; cat: string; nature: string; x: number; z: number }
 export interface Service { k: 'charge' | 'parking' | 'metro'; name: string | null; x: number; z: number; under: boolean }
 export interface District { name: string; nature: string; x: number; z: number }
@@ -28,7 +32,7 @@ export interface WorldMeta {
 }
 
 /** Bâtiment : p = contour [x,z]* en dm ; h = hauteur (m) ; y = altitude du sol (m) ; s = style ; u = usage abrégé. */
-export interface ChunkBuilding { p: number[]; h: number; y: number; s: string; u: string }
+export interface ChunkBuilding { p: number[]; h: number; y: number; s: string; u: string; /** cours intérieures */ hl?: number[][] }
 /** Route : e = index d'arc du graphe ; k = rd|st|fp ; w = largeur ; sw = trottoir ; br = pont ; pts = [x dm, z dm, y cm]*. */
 export interface ChunkRoad {
   e: number; k: 'rd' | 'st' | 'fp'; w: number; sw: number; br: number; pts: number[];

@@ -141,7 +141,7 @@ export function createMaterials(): WorldMaterials {
         if (style > 2.5 && style < 3.5) col = tSt * base * 1.15;
         if (style > 3.5 && style < 4.5) col = tFo * base * 1.25;
         if (style > 4.5 && style < 5.5) col = mix(col, tSt * base, 0.5);
-        if (style > 7.5) { // pierre bicolore (Major, Notre-Dame de la Garde : calcaire blanc et pierre verte de Florence)
+        if (style > 7.5 && style < 8.5) { // pierre bicolore (Major, Notre-Dame de la Garde : calcaire blanc et pierre verte de Florence)
           float band = step(0.5, fract(fu.y / 1.1));
           col = tSt * mix(vec3(0.55, 0.6, 0.5), vec3(1.05, 1.02, 0.95), band);
         }
@@ -152,9 +152,25 @@ export function createMaterials(): WorldMaterials {
           col = mix(vec3(0.28, 0.28, 0.29), vec3(0.06, 0.07, 0.08), hole);
           facRough = mix(0.85, 0.2, hole); facMetal = hole * 0.4;
         }
+        if (style > 9.5) { // membrane blanche nervurée (Vélodrome)
+          float rib = smoothstep(0.0, 0.08, abs(fract(fu.x / 4.0) - 0.5) - 0.42);
+          float wave = 0.5 + 0.5 * sin(fu.x * 0.05 + fu.y * 0.02);
+          col = vec3(0.92) * (0.88 + 0.12 * wave) * mix(1.0, 0.7, rib);
+          facRough = 0.5; facFlat = 1.0;
+          col *= mix(1.0, 0.55, step(fu.y, 6.0)); // soubassement sombre (accès)
+        } else
+        if (style > 8.5) { // mur-rideau de verre (tours d'Euroméditerranée)
+          float fl = fract(fu.y / 3.6), pn = fract(fu.x / 1.5);
+          float mull = max(step(pn, 0.04), step(fl, 0.06));
+          vec3 glassC = base * 0.35 + vec3(0.02, 0.04, 0.06);
+          col = mix(glassC, vec3(0.75, 0.77, 0.8), mull);
+          facRough = mix(0.06, 0.4, mull); facMetal = mix(0.85, 0.6, mull); facFlat = 1.0;
+          float lit = step(h21(vec2(floor(fu.x / 1.5) * 0.37 + seed, floor(fu.y / 3.6))), uLitRatio * 0.8) * uNight * (1.0 - mull);
+          facEmis = vec3(0.95, 0.92, 0.85) * lit * 1.3;
+        }
         float floorH = style < 0.5 ? 3.0 : style < 1.5 ? 3.5 : style < 2.5 ? 3.3 : style < 3.5 ? 5.5 : 4.8;
         float bayW = style < 0.5 ? 2.8 : style < 1.5 ? 3.2 : style < 2.5 ? 1.6 : style < 3.5 ? 4.2 : 3.8;
-        bool hasWin = len > 1.6 && fu.y > 0.0 && (style < 3.5 || (style > 4.5 && style < 5.5) || style > 7.5);
+        bool hasWin = len > 1.6 && fu.y > 0.0 && (style < 3.5 || (style > 4.5 && style < 5.5) || (style > 7.5 && style < 8.5));
         // soubassement
         if (fu.y < 0.55 && style < 2.5) col *= 0.72;
         if (hasWin) {
@@ -214,7 +230,7 @@ export function createMaterials(): WorldMaterials {
             facRough = storefront ? 0.18 : 0.22; facMetal = 0.35; facFlat = 1.0;
             vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.85, r));
             float inner = 0.6 + 0.4 * noise2(vec2(fx, ffy) * 3.0 + r * 10.0);
-            facEmis = warm * lit * inner * (storefront ? 2.6 : 1.6);
+            facEmis = warm * lit * inner * (storefront ? 1.6 : 0.9);
             if (storefront) facEmis += vec3(1.0, 0.85, 0.6) * 0.35 * smoothstep(0.2, 0.8, uNight + 0.15);
             // croisillons
             if (style < 1.5 && !storefront) {

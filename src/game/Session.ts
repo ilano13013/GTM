@@ -262,6 +262,7 @@ export class Session {
     this.updateEvents(dt);
   }
   private radioAuto = false;
+  private matchOn = false;
 
   /** Voitures garées le long des rues (volables), autour du joueur. */
   private updateParked(dt: number): void {
@@ -325,6 +326,29 @@ export class Session {
       this.market = grp;
       if (g.focus.distanceTo(new THREE.Vector3(mx, 0, mz)) < 600) bus.emit('notify', { text: 'Le marché des Capucins (Noailles) est ouvert.', kind: 'info' });
     } else if (!marketOn && this.market) { g.scene.remove(this.market); this.market = null; }
+    // soir de match au Vélodrome : samedi 20 h 30 – 23 h (match fictif)
+    const vel = g.world.meta.landmarks.find((l) => l.key === 'velodrome');
+    const match = !!vel && g.clock.dayOfWeek === 6 && h >= 20.5 && h < 23;
+    if (match !== this.matchOn) {
+      this.matchOn = match;
+      g.landmarks.stadiumLit = match;
+      this.traffic.density = match ? 1.3 : 1;
+      if (match) {
+        bus.emit('notify', { text: 'Soir de match au Vélodrome : ambiance garantie, circulation chargée sur le Prado.', kind: 'info', ms: 6000 });
+        this.phone.post('MarseilleInfo_Trafic', 'Soir de match : ça bouchonne autour du Vélodrome, prenez le métro M2 (Rond-Point du Prado) !');
+      }
+    }
+    this.audio.district.match = match;
+    if (vel) this.audio.district.stadium = { x: vel.cx ?? vel.x, z: vel.cz ?? vel.z };
+    const sc = g.world.meta.landmarks.find((l) => l.key === 'saint_charles');
+    if (sc) this.audio.district.station = { x: sc.x, z: sc.z };
+    {
+      const [mx, mz] = lonLatToLocal(5.37985, 43.29545);
+      this.audio.district.marketPos = marketOn ? { x: mx, z: mz } : null;
+    }
+    this.peds.hotspots = [];
+    if (marketOn) { const [mx, mz] = lonLatToLocal(5.37985, 43.29545); this.peds.hotspots.push({ x: mx, z: mz, r: 60, w: 0.5 }); }
+    if (match && vel) this.peds.hotspots.push({ x: vel.cx ?? vel.x, z: vel.cz ?? vel.z, r: 180, w: 0.7 });
     // feux d'artifice : samedi 22 h – 22 h 20
     const fw = g.clock.dayOfWeek === 6 && h >= 22 && h < 22.34;
     if (fw && !this.fireworks) {

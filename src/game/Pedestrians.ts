@@ -61,6 +61,8 @@ export class Pedestrians implements GameSystem {
   enabled = true;
   /** témoins des crimes récents (pour la police) */
   witnesses = 0;
+  /** lieux animés (marché, stade) : apparitions favorisées à proximité */
+  hotspots: { x: number; z: number; r: number; w: number }[] = [];
 
   constructor(private game: Game) {
     this.pedEdges = game.world.graph.edges.filter((e) => e.flags & EdgeFlag.Ped && !(e.flags & EdgeFlag.Tunnel) && e.length > 8);
@@ -73,7 +75,8 @@ export class Pedestrians implements GameSystem {
     const w = this.game.env.weather;
     if (w === 'pluie' || w === 'orage') f *= 0.4;
     if (w === 'canicule' && h > 12 && h < 17) f *= 0.6;
-    return Math.round(this.game.settings.preset.peds * f * this.density);
+    const busy = this.hotspots.some((h) => Math.hypot(h.x - this.game.focus.x, h.z - this.game.focus.z) < 300) ? 1.4 : 1;
+    return Math.round(this.game.settings.preset.peds * f * this.density * busy);
   }
 
   private offset(e: Edge, side: number): number {
@@ -140,7 +143,12 @@ export class Pedestrians implements GameSystem {
     // apparition progressive (une création à la fois : pas d'à-coups)
     if (this.peds.length + this.creating < this.targetCount() && this.creating === 0) {
       for (let k = 0; k < 8; k++) {
-        const e = this.pedEdges[Math.floor(Math.random() * this.pedEdges.length)];
+        let e = this.pedEdges[Math.floor(Math.random() * this.pedEdges.length)];
+        const hs = this.hotspots.find((h) => Math.random() < h.w && Math.hypot(h.x - focus.x, h.z - focus.z) < 260);
+        if (hs) {
+          const n = game.world.graph.nearestEdge(hs.x + (Math.random() - 0.5) * hs.r * 2, hs.z + (Math.random() - 0.5) * hs.r * 2, (ed) => !!(ed.flags & EdgeFlag.Ped), 80);
+          if (n) e = n.edge;
+        }
         const s = Math.random() * e.length;
         game.world.graph.sample(e, s, tmp);
         const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);

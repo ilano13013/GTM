@@ -115,6 +115,42 @@ export class Landmarks {
       g.name = 'ombriere';
       this.group.add(g);
     }
+    // ---------------------------------------------------------------- Stade Vélodrome : pelouse et projecteurs
+    const vel = this.lm('velodrome');
+    if (vel && vel.cx !== undefined) {
+      const cx = vel.cx, cz = vel.cz!;
+      const y = H(cx, cz);
+      const g = new THREE.Group();
+      const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+      const x2 = c.getContext('2d')!;
+      for (let k = 0; k < 16; k++) { x2.fillStyle = k % 2 ? '#3f8a3a' : '#4a9a42'; x2.fillRect(0, k * 8, 64, 8); }
+      x2.strokeStyle = '#fff'; x2.lineWidth = 1; x2.strokeRect(2, 2, 60, 124); x2.beginPath(); x2.moveTo(2, 64); x2.lineTo(62, 64); x2.stroke();
+      x2.beginPath(); x2.arc(32, 64, 9, 0, Math.PI * 2); x2.stroke();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const pitch = new THREE.Mesh(new THREE.PlaneGeometry(72, 112).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+      pitch.position.set(0, 0.15, 0);
+      pitch.receiveShadow = true;
+      g.add(pitch);
+      // gradins inclinés (anneau conique) entre la pelouse et la façade
+      const stands = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.62, 1, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8, side: THREE.DoubleSide }));
+      stands.scale.set(vel.wid! * 0.48, 40, vel.len! * 0.48);
+      stands.position.y = 20;
+      g.add(stands);
+      // projecteurs
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(8, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0 }));
+        m.position.set(Math.cos(a) * vel.wid! * 0.42, 60, Math.sin(a) * vel.len! * 0.42);
+        m.lookAt(0, 0, 0);
+        m.name = 'stadium_light';
+        g.add(m);
+      }
+      const sl = new THREE.PointLight(0xf4f8ff, 0, 180, 1.2); sl.position.set(0, 55, 0); sl.name = 'stadium_point';
+      g.add(sl);
+      g.position.set(cx, y, cz);
+      g.rotation.y = vel.ang!;
+      this.group.add(g);
+    }
     // ---------------------------------------------------------------- phares (IGN : construction ponctuelle « Phare »)
     for (const poi of this.world.meta.pois.filter((q) => q.nature === 'Phare')) {
       const y = Math.max(0.5, H(poi.x, poi.z));
@@ -159,7 +195,15 @@ export class Landmarks {
     this.scene.add(this.group);
   }
 
+  /** soir de match : projecteurs du stade */
+  stadiumLit = false;
+
   update(night: number): void {
+    const on = this.stadiumLit && night > 0.2;
+    this.group.traverse((o) => {
+      if (o.name === 'stadium_light') ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = on ? 6 : 0;
+      if (o.name === 'stadium_point') (o as THREE.PointLight).intensity = on ? 5000 : 0;
+    });
     const l = this.group.getObjectByName('ndg_light') as THREE.PointLight | undefined;
     if (l) l.intensity = night * 900;
     this.gold.emissiveIntensity = 0.15 + night * 0.9;

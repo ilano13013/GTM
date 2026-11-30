@@ -380,6 +380,7 @@ const missionGoelands: MissionDef = {
     if (!n) { c.m.fail('Impossible de placer la voiture en fuite.'); return; }
     const fugitive: AICar = c.m.traffic.spawnAt(n.edge, n.s, n.edge.flags & EdgeFlag.OneWay ? 1 : 1, 'sedanSports');
     fugitive.maxSpeed = 15;
+    fugitive.flee = true;
     fugitive.v.setHazard(false);
     const mk: { x: number; z: number } = fugitive.pos;
     c.objective('Arrêter la voiture des Goélands', 'Percutez-la pour l\'immobiliser');
@@ -478,7 +479,7 @@ const jobChrono: MissionDef = {
   async run(c) {
     const g = c.game;
     // points de passage le long des quais réels
-    const names = ['Quai du Port', 'Quai de la Fraternité', 'Quai Rive-Neuve'];
+    const names = ['Quai du Port', 'Quai des Belges', 'Quai Rive-Neuve'];
     const pts: { x: number; z: number; label: string }[] = [];
     for (const nm of names) {
       const e = g.world.graph.edges.find((ed) => g.world.graph.edgeName(ed).startsWith(nm.split(' ').slice(0, 3).join(' ')) && ed.flags & EdgeFlag.Car && ed.length > 40);

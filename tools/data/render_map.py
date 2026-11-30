@@ -13,7 +13,7 @@ zone = sys.argv[1] if len(sys.argv) > 1 else "phase1"
 D = OUT / zone
 w = json.loads((D / "world.json").read_text())
 b = w["bounds"]
-S = 1.0
+S = float(sys.argv[2]) if len(sys.argv) > 2 else 0.8
 W = int((b["maxX"] - b["minX"]) * S) + 1
 H = int((b["maxZ"] - b["minZ"]) * S) + 1
 LAND = (38, 42, 48)
@@ -54,6 +54,9 @@ for c in chunks:
     for rl in c.get("rail", []):
         pts = [P(rl["pts"][k] / 10, rl["pts"][k + 1] / 10) for k in range(0, len(rl["pts"]), 3)]
         d.line(pts, fill=(120, 110, 150) if rl["k"] == "train" else (200, 140, 60), width=2)
-img.save(D / "map.png", optimize=True)
-(D / "map.json").write_text(json.dumps({"minX": b["minX"], "minZ": b["minZ"], "pxPerM": S, "w": W, "h": H}))
-print("map.png", W, H, (D / "map.png").stat().st_size // 1024, "Ko")
+for old in ("map.png", "map.webp"):
+    if (D / old).exists():
+        (D / old).unlink()
+img.save(D / "map.webp", quality=88, method=6)
+(D / "map.json").write_text(json.dumps({"minX": b["minX"], "minZ": b["minZ"], "pxPerM": S, "w": W, "h": H, "file": "map.webp"}))
+print("map.webp", W, H, (D / "map.webp").stat().st_size // 1024, "Ko")

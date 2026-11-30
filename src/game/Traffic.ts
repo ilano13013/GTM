@@ -26,6 +26,9 @@ export interface AICar {
   lateral: number;
   wreckTimer: number;
   police?: boolean;
+  /** véhicule en fuite (mission) : grille les feux, double par la voie opposée */
+  flee?: boolean;
+  overtake?: number;
 }
 
 const MODELS: [CarModel, number][] = [['sedan', 30], ['hatchbackSports', 12], ['suv', 14], ['van', 9], ['taxi', 8], ['delivery', 6], ['sedanSports', 5], ['suvLuxury', 4], ['truck', 3]];
@@ -194,7 +197,7 @@ export class Traffic implements GameSystem {
     const t = game.time;
     for (const car of [...this.cars]) {
       const dist = car.pos.distanceTo(focus);
-      if (dist > 340 && !visible(car.pos) && !car.police) { this.despawn(car); continue; }
+      if (dist > (car.flee ? 600 : 340) && !visible(car.pos) && !car.police) { this.despawn(car); continue; }
       if (car.state === 'wreck' || car.state === 'parked') {
         car.wreckTimer += dt;
         if (car.state === 'wreck' && car.wreckTimer > 60 && !visible(car.pos)) this.despawn(car);
@@ -227,6 +230,12 @@ export class Traffic implements GameSystem {
         if (ahead > 0 && ahead < gap && lat < 2.0) gap = ahead;
       }
       const he = car.v.halfExtents.z;
+      if (car.flee) {
+        car.overtake = Math.max(0, (car.overtake ?? 0) - dt);
+        if (gap < he * 2 + 12 && !car.overtake) { car.overtake = 3; car.lateral = -Math.abs(car.lateral || 2); }
+        if (!car.overtake) car.lateral = this.laneOffset(car.edge);
+        if (car.overtake) gap = Infinity;
+      }
       if (gap < Infinity) {
         const safe = he * 2 + 3 + car.speed * 0.9;
         if (gap < safe) want = Math.min(want, Math.max(0, (gap - he * 2 - 1.5) * 0.9));
@@ -240,12 +249,12 @@ export class Traffic implements GameSystem {
         if (!car.next) car.next = this.chooseNext(car);
         if (car.next && car.next.edge !== car.edge) {
           const turn = this.turnAngle(car);
-          if (turn > 0.5) want = Math.min(want, 7 + (remain / 28) * 6);
+          if (turn > 0.5) want = Math.min(want, (car.flee ? 10 : 7) + (remain / 28) * 6);
         }
-        if (!this.isGreen(node, car.edge, car.dir, t)) want = Math.min(want, Math.max(0, (remain - 7) * 0.8));
+        if (!car.flee && !this.isGreen(node, car.edge, car.dir, t)) want = Math.min(want, Math.max(0, (remain - 7) * 0.8));
       }
       // bloqué trop longtemps : on contourne (léger déport) ou on disparaît hors champ
-      if (car.stuck > 20 && !visible(car.pos)) { this.despawn(car); continue; }
+      if (car.stuck > 20 && !visible(car.pos) && !car.flee) { this.despawn(car); continue; }
       car.speed += Math.max(-8 * dt, Math.min(2.8 * dt, want - car.speed));
       if (car.speed < 0) car.speed = 0;
       car.s += car.speed * dt * car.dir;
@@ -256,7 +265,7 @@ export class Traffic implements GameSystem {
         if (!nx) { this.despawn(car); continue; }
         car.edge = nx.edge; car.dir = nx.dir; car.next = null;
         car.s = car.dir > 0 ? over : car.edge.length - over;
-        car.maxSpeed = this.edgeSpeed(car.edge);
+        if (!car.flee) car.maxSpeed = this.edgeSpeed(car.edge);
         car.lateral = this.laneOffset(car.edge);
       }
       this.place(car);

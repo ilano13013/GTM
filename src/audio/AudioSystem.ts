@@ -20,6 +20,12 @@ export class AudioSystem implements GameSystem {
   radioIndex = -1;
   private nextGull = 3;
   private nextCityHorn = 6;
+  /** contexte de quartier fourni par la session (identité sonore) */
+  district = { marketPos: null as null | { x: number; z: number }, stadium: null as null | { x: number; z: number }, match: false, station: null as null | { x: number; z: number } };
+  private nextShip = 20;
+  private nextTrain = 15;
+  private nextChant = 4;
+  private crowd: GainNode | null = null;
   alwaysUpdate = true;
 
   constructor(private game: Game) {
@@ -155,6 +161,7 @@ export class AudioSystem implements GameSystem {
     if (!paused) {
       this.nextGull -= dt;
       if (this.nextGull < 0) { this.nextGull = 4 + Math.random() * 10; if (sea > 0.2 && day > 0.3) this.gull(sea); }
+      this.districtSounds(dt, sea, day);
       this.nextCityHorn -= dt;
       if (this.nextCityHorn < 0) { this.nextCityHorn = 8 + Math.random() * 20; if (day > 0.2) this.distantHorn(); }
     }
@@ -199,6 +206,81 @@ export class AudioSystem implements GameSystem {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.012, t + 0.02); g.gain.setValueAtTime(0.012, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 0.35);
     o.connect(lp).connect(g).connect(this.sfx); o.start(t); o.stop(t + 0.4);
+  }
+
+  /** Identité sonore des quartiers : port, gare, marché, stade. */
+  private districtSounds(dt: number, sea: number, day: number): void {
+    const ctx = this.ctx!;
+    const f = this.game.focus;
+    const near = (p: { x: number; z: number } | null, r: number) => (p ? Math.max(0, 1 - Math.hypot(p.x - f.x, p.z - f.z) / r) : 0);
+    // cornes de navires (port de commerce, ferries)
+    this.nextShip -= dt;
+    if (this.nextShip < 0) { this.nextShip = 45 + Math.random() * 60; if (sea > 0.15) this.shipHorn(0.04 + sea * 0.06); }
+    // trains près de la gare Saint-Charles
+    const st = near(this.district.station, 500);
+    this.nextTrain -= dt;
+    if (this.nextTrain < 0) { this.nextTrain = 25 + Math.random() * 30; if (st > 0) this.trainPass(st); }
+    // brouhaha (marché, stade) : bruit filtré par formants, intensité selon la distance
+    const market = near(this.district.marketPos, 220) * day;
+    const stadium = this.district.match ? near(this.district.stadium, 1100) : 0;
+    if (!this.crowd) {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+      const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 650; f1.Q.value = 1.4;
+      const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1300; f2.Q.value = 2;
+      const g = ctx.createGain(); g.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.7; const lg = ctx.createGain(); lg.gain.value = 220;
+      lfo.connect(lg).connect(f1.frequency); lfo.start();
+      src.connect(f1).connect(g); src.connect(f2).connect(g); g.connect(this.sfx); src.start();
+      this.crowd = g;
+    }
+    this.crowd.gain.setTargetAtTime(this.game.paused ? 0 : market * 0.05 + stadium * 0.12, ctx.currentTime, 0.6);
+    // chants de supporters (mélodies originales) : voyelles synthétisées et clappements
+    if (stadium > 0.05) {
+      this.nextChant -= dt;
+      if (this.nextChant < 0) { this.nextChant = 6 + Math.random() * 6; this.chant(stadium); }
+    }
+  }
+
+  private shipHorn(vol: number): void {
+    const ctx = this.ctx!; const t = ctx.currentTime;
+    for (const fr of [82, 123]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.3); g.gain.setValueAtTime(vol, t + 2.6); g.gain.linearRampToValueAtTime(0, t + 3.4);
+      o.connect(lp).connect(g).connect(this.sfx); o.start(t); o.stop(t + 3.5);
+    }
+  }
+
+  private trainPass(vol: number): void {
+    const ctx = this.ctx!; const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08 * vol, t + 3); g.gain.linearRampToValueAtTime(0, t + 8);
+    // rythme des bogies sur les joints de rail
+    const am = ctx.createOscillator(); am.type = 'square'; am.frequency.value = 3.2; const amg = ctx.createGain(); amg.gain.value = 0.03 * vol;
+    am.connect(amg).connect(g.gain);
+    src.connect(lp).connect(g).connect(this.sfx); src.start(t); am.start(t); src.stop(t + 8.2); am.stop(t + 8.2);
+  }
+
+  private chant(vol: number): void {
+    const ctx = this.ctx!; const t = ctx.currentTime;
+    const melodies = [[0, 0, 4, 7, 4, 0], [7, 7, 5, 4, 2, 0], [0, 4, 0, 4, 7, 7, 5]];
+    const mel = melodies[Math.floor(Math.random() * melodies.length)];
+    const beat = 0.42;
+    mel.forEach((n, i) => {
+      const st = t + i * beat;
+      for (let v = 0; v < 6; v++) { // une foule : voix légèrement désaccordées
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 196 * Math.pow(2, n / 12) * (1 + (Math.random() - 0.5) * 0.03);
+        const fm = ctx.createBiquadFilter(); fm.type = 'bandpass'; fm.frequency.value = 800; fm.Q.value = 3; // voyelle « o »
+        const g = ctx.createGain(); g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.006 * vol, st + 0.05); g.gain.linearRampToValueAtTime(0, st + beat * 0.95);
+        o.connect(fm).connect(g).connect(this.sfx); o.start(st); o.stop(st + beat);
+      }
+      // clappements
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1500;
+      const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.05 * vol, st); g2.gain.exponentialRampToValueAtTime(0.0005, st + 0.08);
+      src.connect(hp).connect(g2).connect(this.sfx); src.start(st, Math.random()); src.stop(st + 0.1);
+    });
   }
 
   thunder(): void {

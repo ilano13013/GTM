@@ -1,4 +1,4 @@
-# Fonctionnalités réellement opérationnelles — version 0.1.0 (phase 1)
+# Fonctionnalités réellement opérationnelles — version 0.2.0 (phase 2)
 
 Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · ❌ absent (prévu).
 « Vérifié » signifie testé par un test automatisé (`npm test`) ou par un scénario de bout en bout dans Chromium (`tools/qa/scenario.mjs`), sauf mention « vérifié visuellement ».
@@ -7,20 +7,20 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 
 | Fonction | État | Détails |
 | --- | --- | --- |
-| Géographie réelle 1:1 (zone Vieux-Port, 10 km²) | ✅ | IGN BD TOPO V3 ; distances vérifiées (écart < 0,1 %) |
-| Bâtiments réels avec hauteurs | ✅ | 34 261 polygones, 99 % de hauteurs IGN |
+| Géographie réelle 1:1 (centre-ville, 28 km²) | ✅ | IGN BD TOPO V3 ; distances vérifiées (écart < 0,1 %) ; Joliette/Euroméditerranée, Belle de Mai, Longchamp, Castellane, Prado, Vélodrome ajoutés en phase 2 |
+| Bâtiments réels avec hauteurs | ✅ | 66 540 polygones, ≈ 99 % de hauteurs IGN, cours intérieures (95 bâtiments) |
 | Relief réel | ✅ | RGE ALTI 2 m ; routes collées au relief (test) |
-| Routes, noms, sens uniques, ponts | ✅ | 3 837 tronçons ; tunnels non rendus (🟡) |
+| Routes, noms, sens uniques, ponts | ✅ | 8 311 tronçons ; tunnels non rendus (🟡) |
 | Trottoirs, carrefours, passages piétons, marquages | 🟡 | trottoirs de largeur forfaitaire, passages piétons générés aux carrefours (non issus de données) |
 | Feux tricolores | 🟡 | 2 phases sur les grands carrefours estimés ; pas de mâts de feux visibles |
 | Mer, Vieux-Port, quais | ✅ | trait de côte IGN, murs de quai |
 | Végétation méditerranéenne | 🟡 | emprises IGN réelles, arbres placés aléatoirement dedans |
-| Monuments | 🟡 | emprises IGN + volumes approximatifs (Notre-Dame de la Garde, Major, Ombrière) ; voir rapport de fidélité |
+| Monuments | 🟡 | emprises IGN + volumes approximatifs (Notre-Dame de la Garde, Major, Ombrière, pelouse et gradins du Vélodrome) ; tours CMA CGM et La Marseillaise à leur hauteur IGN en mur-rideau ; voir rapport de fidélité |
 | Streaming par chunks, LOD, workers | ✅ | |
 | 16 arrondissements | ❌ | pipeline prêt (zone `marseille`), non généré |
 | Cycle jour/nuit astronomique | ✅ | soleil réel pour Marseille, éclairage nocturne, fenêtres allumées, lampadaires |
 | Météo : soleil, nuages, pluie, orage, brouillard, mistral, canicule | ✅ | influence circulation, piétons, sols mouillés, vent, vagues ; vêtements des PNJ non adaptés (❌) |
-| Événements dynamiques | 🟡 | marché des Capucins le matin, feu d'artifice le samedi soir ; concerts, matchs, manifestations ❌ |
+| Événements dynamiques | 🟡 | marché des Capucins le matin, soir de match au Vélodrome (samedi 20 h 30 – 23 h : projecteurs, foule, chants synthétisés, trafic chargé), feu d'artifice le samedi soir ; concerts et manifestations ❌ |
 
 ## Personnage
 
@@ -67,6 +67,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Réactions : véhicules, crimes, coups, météo | ✅ | fuite, esquive, riposte (12 %), moins nombreux sous la pluie |
 | Routines quotidiennes (travail, courses, plage) | ❌ | densité variable selon l'heure seulement |
 | Dialogues en français | ✅ | répliques originales, expressions marseillaises |
+| Identité sonore des quartiers | 🟡 | port (cornes de navires, mouettes, vagues), gare Saint-Charles (trains), marché de Noailles (brouhaha), Vélodrome (foule) ; identité architecturale : verre à Euroméditerranée, enduits au Panier, pierre des monuments |
 
 ## Police (fictive)
 
@@ -82,7 +83,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Bus, trams T1/T2/T3, ferry-boat aux horaires réels | ✅ | position interpolée entre arrêts selon `stop_times` |
 | Monter, demander l'arrêt, descendre | ✅ | titre de transport fictif 1,70 € |
 | Métro M1/M2 : choix de station, prochain départ réel, trajet en rame, annonces | ✅ | vérifié : Vieux-Port → Colbert | stations hors zone grisées ; intérieurs génériques |
-| Quais et intérieurs de stations | ❌ | entrées signalées par un totem |
+| Quais de métro | 🟡 | quai générique (nom de la station, afficheur, rame qui entre en gare) pendant l'attente du départ réel ; couloirs et accès ❌ |
 | Horaires dans le téléphone | ✅ | |
 
 ## Interface
@@ -101,9 +102,9 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Fonction | État |
 | --- | --- |
 | Mission 1 « Retour au Panier » | ✅ vérifiée de bout en bout |
-| Missions 2 « Livraison express » et 3 « Les Goélands » | 🟡 jouables, non vérifiées par scénario automatisé |
+| Missions 2 « Livraison express » et 3 « Les Goélands » | ✅ vérifiées de bout en bout (la percussion du fuyard est déclenchée par le script de test) ; voiture en fuite : grille les feux, double par la voie opposée |
 | 40 missions principales, 30 secondaires, choix, fins multiples | ❌ conçues dans `docs/HISTOIRE.md`, non implémentées |
-| Emplois : VTC, livraison de repas, défi chronométré | 🟡 jouables, non vérifiés automatiquement |
+| Emplois : VTC, livraison de repas, défi chronométré | ✅ vérifiés de bout en bout |
 | Carnet photo des monuments | ✅ |
 | Football, pétanque, musculation, pêche, navigation, chauffeur de bus, gestion de commerces | ❌ |
 

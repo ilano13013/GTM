@@ -100,7 +100,7 @@ export class Game {
   /** objets rendus mais non simulés (menu) */
   menuCamera: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
-  constructor(public canvas: HTMLCanvasElement, zone = 'phase1') {
+  constructor(public canvas: HTMLCanvasElement, zone = 'centre') {
     const preset = this.settings.preset;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias, powerPreference: 'high-performance', stencil: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * preset.pixelRatio);
@@ -323,8 +323,8 @@ export class Game {
     this.props.update(focus.x, focus.z, this.settings.preset.detailDistance, worldUniforms.uNight.value);
     this.updateLampLights();
     this.landmarks.update(worldUniforms.uNight.value);
-    this.bloom.threshold = 2.2 - this.env.night * 1.4;
-    this.bloom.strength = 0.22 + this.env.night * 0.35;
+    this.bloom.threshold = 2.2 - this.env.night * 1.0;
+    this.bloom.strength = 0.22 + this.env.night * 0.18;
     this.grading.uniforms.uWarm.value = 0.3 + this.env.heat * 0.6 - this.env.night * 0.4;
     const t1 = performance.now();
     if (this.overrideRender) this.overrideRender(dt); else this.composer.render(dt);

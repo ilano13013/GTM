@@ -31,7 +31,7 @@ Ces sources pourront être ajoutées au pipeline sans changer le format des donn
 3. `fetch_gtfs.py` — dernière copie historisée du GTFS RTM.
 4. `build_world.py <zone>` — projection locale, mer (polygonisation du trait de côte + bassins portuaires), bâtiments (styles, monuments), graphe routier (nœuds soudés à 0,6 m, drapeaux voiture/piéton/sens unique/pont/tunnel/bus/escalier/rond-point), découpage des routes, rails et quais aux limites de chunks, végétation, relief 2 m par chunk, POI, quartiers, arrondissements, relief grossier 8 m.
 5. `build_transit.py <zone>` — jours de référence (semaine, samedi, dimanche), courses actives, motifs d'arrêts avec temps de parcours réels et heures de départ, tracés projetés.
-6. `render_map.py <zone>` — carte 1 px/m pour la minicarte et la carte plein écran.
+6. `render_map.py <zone>` — carte (0,8 px/m, WebP) pour la minicarte et la carte plein écran.
 7. `fidelity_report.py <zone>` — rapport de fidélité.
 
-Zones définies dans `tools/data/config.py` : `phase1` (10 km²) et `marseille` (emprise communale, ~240 km² ; téléchargement possible, génération et performances non encore validées).
+Zones définies dans `tools/data/config.py` : `phase1` (10 km², phase 1), `centre` (28 km², zone livrée en phase 2) et `marseille` (emprise communale, ~240 km² ; téléchargement possible, génération et performances non encore validées).

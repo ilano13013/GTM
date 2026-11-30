@@ -30,6 +30,7 @@ SRC = RAW / "ign" / ZONE
 DST = OUT / ZONE
 
 to_local = Transformer.from_crs("EPSG:4326", LOCAL_PROJ, always_xy=True)
+to_lonlat = Transformer.from_crs(LOCAL_PROJ, "EPSG:4326", always_xy=True)
 local_to_l93 = Transformer.from_crs(LOCAL_PROJ, "EPSG:2154", always_xy=True)
 
 # ---------------------------------------------------------------- relief
@@ -160,14 +161,14 @@ SPECIAL = {
     # Monuments repérés par coordonnées WGS84 : style appliqué au bâtiment le plus proche.
     "notre_dame_garde": (5.37128, 43.28395, "Basilique Notre-Dame de la Garde"),
     "major": (5.36518, 43.29948, "Cathédrale de la Major"),
-    "mucem": (5.36096, 43.29669, "Mucem — J4"),
+    "mucem": (5.36103, 43.29676, "Mucem — J4"),
     "fort_saint_jean": (5.36265, 43.29570, "Fort Saint-Jean"),
-    "pharo": (5.36260, 43.29265, "Palais du Pharo"),
+    "pharo": (5.35823, 43.29423, "Palais du Pharo"),
     "saint_charles": (5.38070, 43.30290, "Gare Saint-Charles"),
     "hotel_de_ville": (5.36985, 43.29640, "Hôtel de Ville"),
     "palais_bourse": (5.37737, 43.29728, "Palais de la Bourse"),
     "saint_ferreol": (5.37525, 43.29560, "Église Saint-Ferréol les Augustins"),
-    "vieille_charite": (5.36800, 43.29960, "Centre de la Vieille Charité"),
+    "vieille_charite": (5.36790, 43.30052, "Centre de la Vieille Charité"),
     "fort_saint_nicolas": (5.36560, 43.29200, "Fort Saint-Nicolas"),
     "abbaye_saint_victor": (5.36550, 43.29010, "Abbaye Saint-Victor"),
     "opera": (5.37620, 43.29440, "Opéra de Marseille"),
@@ -175,6 +176,15 @@ SPECIAL = {
     "reformes": (5.38510, 43.29880, "Église Saint-Vincent-de-Paul (les Réformés)"),
     "villa_mediterranee": (5.36160, 43.29770, "Villa Méditerranée"),
     "docks": (5.36540, 43.30620, "Les Docks de la Joliette"),
+    # phase 2
+    "cma_cgm": (5.36576, 43.31507, "Tour CMA CGM"),
+    "marseillaise": (5.36704, 43.31318, "Tour La Marseillaise"),
+    "terrasses_port": (5.36446, 43.30685, "Les Terrasses du Port"),
+    "silo": (5.36649, 43.31059, "Le Silo d'Arenc"),
+    "longchamp": (5.39457, 43.30430, "Palais Longchamp"),
+    "velodrome": (5.39590, 43.26985, "Stade Vélodrome"),
+    "sacre_coeur": (5.38760, 43.27580, "Basilique du Sacré-Cœur"),
+    "joliette_docks_sud": (5.36650, 43.30420, "Place de la Joliette"),
 }
 
 t0 = time.time()
@@ -224,7 +234,7 @@ for key, (lon, lat, label) in SPECIAL.items():
     idx = btree.nearest(Point(x, y))
     b = blds[int(idx)]
     d = b["poly"].distance(Point(x, y))
-    if d < 40:
+    if d < (60 if key == "velodrome" else 40):
         b["landmark"] = key
         # les bâtiments voisins du même ensemble (à moins de 1 m) partagent le style
         for j in btree.query(b["poly"].buffer(1.0)):
@@ -233,8 +243,19 @@ for key, (lon, lat, label) in SPECIAL.items():
                 o["landmark"] = key
     landmarks.append({"key": key, "name": label, "x": round(x, 1), "z": round(-y, 1),
                       "y": round(float(dem_sample([x], [y])[0]), 1),
-                      "matched": d < 40, "dist": round(d, 1),
-                      "height": round(b["h"], 1) if d < 40 else None})
+                      "matched": d < (60 if key == "velodrome" else 40), "dist": round(d, 1),
+                      "height": round(b["h"], 1) if d < (60 if key == "velodrome" else 40) else None})
+    if d < 60:
+        rr = b["poly"].minimum_rotated_rectangle
+        pts = list(rr.exterior.coords)
+        e1 = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+        e2 = (pts[2][0] - pts[1][0], pts[2][1] - pts[1][1])
+        L1, L2 = math.hypot(*e1), math.hypot(*e2)
+        long_e = e1 if L1 >= L2 else e2
+        cc = b["poly"].centroid
+        # cap du grand axe dans le repère du jeu (x est, z = -nord) : atan2(dx, dz)
+        landmarks[-1].update({"len": round(max(L1, L2), 1), "wid": round(min(L1, L2), 1),
+                              "ang": round(math.atan2(long_e[0], -long_e[1]), 4), "cx": round(cc.x, 1), "cz": round(-cc.y, 1)})
 
 STYLE_BY_NATURE = {
     "Eglise": "stone", "Chapelle": "stone", "Fort, blockhaus, casemate": "fort",
@@ -244,6 +265,12 @@ STYLE_BY_NATURE = {
 }
 for b in blds:
     style = b.get("landmark") or STYLE_BY_NATURE.get(b["nature"])
+    lon_b, lat_b = to_lonlat.transform(b["cx"], b["cy"])
+    euromed = lat_b > 43.3030 and lon_b < 5.3745
+    if style in ("cma_cgm", "marseillaise") or (not style and euromed and b["h"] >= 40):
+        style = "glass"
+    elif not style and euromed and b["h"] >= 14 and b["usage"] != "Résidentiel" and b["nature"] == "Indifférenciée":
+        style = "modern"
     if not style:
         if b["light"] or b["usage"] == "Annexe":
             style = "annex"
@@ -255,10 +282,11 @@ for b in blds:
             style = "old"
     b["style"] = style
     i, j = chunk_of(b["cx"], b["cy"])
-    chunks[(i, j)]["b"].append({
-        "p": enc_xy(b["ext"]), "h": round(b["h"], 1), "y": round(b["base"], 1), "s": style,
-        "u": b["usage"][:3],
-    })
+    rec = {"p": enc_xy(b["ext"]), "h": round(b["h"], 1), "y": round(b["base"], 1), "s": style, "u": b["usage"][:3]}
+    holes = [list(r.coords)[:-1] for r in b["poly"].interiors if Polygon(r).area > 25 and len(r.coords) > 3]
+    if holes:
+        rec["hl"] = [enc_xy(hr) for hr in holes]
+    chunks[(i, j)]["b"].append(rec)
 
 # ---------------------------------------------------------------- routes et graphe
 NODE_SNAP = 0.6
@@ -583,7 +611,7 @@ for ci in range(CI0, CI1 + 1):
         H = dem_sample(XX.ravel(), YN.ravel()).reshape(N, N)
         # sous la mer : on creuse le fond pour que le plan d'eau (0 m) soit visible
         flat = np.array([sea_prep.contains(Point(x, y)) for x, y in zip(XX.ravel(), YN.ravel())]).reshape(N, N)
-        H = np.where(flat, np.minimum(H, -0.5) - 4.0, H)
+        H = np.where(flat, np.minimum(H, -0.5) - 4.0, np.maximum(H, 0.45))  # terre : jamais sous le plan d'eau
         q = np.clip(np.round(H * 10), -32000, 32000).astype("<i2")
         ch = chunks[(ci, cj)]
         ch["hm"] = base64.b64encode(q.tobytes()).decode()
@@ -654,7 +682,7 @@ gy = np.arange(maxy, miny - step, -step)
 GX, GY = np.meshgrid(gx, gy)
 coarse = dem_sample(GX.ravel(), GY.ravel()).reshape(GX.shape)
 cflat = np.array([sea_prep.contains(Point(x, y)) for x, y in zip(GX.ravel(), GY.ravel())]).reshape(GX.shape)
-coarse = np.where(cflat, np.minimum(coarse, -0.5) - 4.0, coarse)
+coarse = np.where(cflat, np.minimum(coarse, -0.5) - 4.0, np.maximum(coarse, 0.45))
 
 # ---------------------------------------------------------------- écriture
 DST.mkdir(parents=True, exist_ok=True)

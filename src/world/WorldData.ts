@@ -3,7 +3,7 @@ import { decodeInt16, Heightfield } from './Heightfield';
 import { RoadGraph } from './RoadGraph';
 import type { ChunkData, GraphData, TransitData, WorldMeta } from './types';
 
-export interface MapMeta { minX: number; minZ: number; pxPerM: number; w: number; h: number }
+export interface MapMeta { minX: number; minZ: number; pxPerM: number; w: number; h: number; file?: string }
 
 export class WorldData {
   meta!: WorldMeta;
@@ -15,7 +15,7 @@ export class WorldData {
   base: string;
   seaPolys: Float32Array[] = [];
 
-  constructor(public zone = 'phase1') {
+  constructor(public zone = 'centre') {
     this.base = `${import.meta.env.BASE_URL}data/${zone}/`;
   }
 
@@ -38,8 +38,8 @@ export class WorldData {
     this.mapImage = await new Promise<HTMLImageElement>((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
-      img.onerror = () => rej(new Error('map.png introuvable'));
-      img.src = this.base + 'map.png';
+      img.onerror = () => rej(new Error('carte introuvable'));
+      img.src = this.base + (this.mapMeta.file ?? 'map.png');
     });
     for (const s of this.meta.sea) this.seaPolys.push(new Float32Array(s.p.map((v) => v / 10)));
   }

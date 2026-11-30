@@ -109,7 +109,7 @@ export class MapView {
     const f = g.focus;
     const yaw = g.rig.yaw;
     const speed = g.player.vehicle?.speed ?? 0;
-    const scale = 1.25 - Math.min(0.6, speed / 40); // px de carte par px d'écran : zoom arrière en voiture
+    const scale = (1.25 - Math.min(0.6, speed / 40)) / this.game.world.mapMeta.pxPerM; // zoom arrière en voiture
     c.save();
     c.clearRect(0, 0, W, W);
     c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 4, 0, Math.PI * 2); c.clip();
@@ -132,7 +132,7 @@ export class MapView {
     if (this.police.level > 0) {
       const [a, b] = toLocal(this.police.lastSeen.x, this.police.lastSeen.z);
       c.fillStyle = `rgba(80,140,255,${0.12 + 0.08 * Math.sin(g.time * 6)})`;
-      c.beginPath(); c.arc(a, b, this.police.searchRadius, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(a, b, this.police.searchRadius * this.game.world.mapMeta.pxPerM, 0, Math.PI * 2); c.fill();
       for (const u of this.police.units) {
         const [ux, uz] = toLocal(u.car.pos.x, u.car.pos.z);
         c.fillStyle = Math.floor(g.time * 4) % 2 ? '#e04a3a' : '#2f6de1';
@@ -189,7 +189,8 @@ export class MapView {
     const [mx, mz] = this.worldToMap(this.view.x, this.view.z);
     c.save();
     c.translate(W / 2, H / 2);
-    c.scale(s, s);
+    const ppm = g.world.mapMeta.pxPerM;
+    c.scale(s / ppm, s / ppm);
     c.imageSmoothingEnabled = s < 2;
     c.drawImage(g.world.mapImage, -mx, -mz);
     c.restore();
