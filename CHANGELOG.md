@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.5.2 — 1er décembre 2026 — Rues bondées
+- Foule quadruplée : 900 à 4 500 passants selon la qualité (« moyen », réglage par défaut : 1 800), concentrés près du joueur (≈ 300 à moins de 60 m, ≈ 780 à moins de 100 m à midi), en groupes de 1 à 4, parfois arrêtés à discuter ou à attendre.
+- Trois niveaux de détail par passant (6 206, 1 110 et 434 triangles, réduction meshoptimizer appliquée à toutes les poses) : ≈ 0,2 à 1,3 million de triangles pour la foule visible.
+- Piétons animés : 40 à 130 selon la qualité, désormais gardés autour du joueur (les plus éloignés retournent dans la foule) ; ≈ 60 à 70 à moins de 40 m à midi en « moyen ».
+- Quais, places et rues piétonnes occupés sur toute leur largeur libre (murs détectés par rayon physique, mer exclue), fini la file indienne le long du quai.
+- Tenue de plage réservée à l'été.
+
 ## 0.5.1 — 1er décembre 2026 — Une ville vivante
 - Correctif majeur : depuis l'extension à toute la commune (0.3.0), piétons et voitures étaient tirés au hasard parmi les dizaines de milliers de rues de la ville et presque jamais près du joueur (mesure : 9 piétons et 12 voitures à midi au Vieux-Port en qualité « élevé »). Ils apparaissent désormais dans une couronne autour du joueur.
 - Foule lointaine : 220 à 1 100 passants selon la qualité, vrais modèles de personnages figés en 6 poses de marche et dessinés par instances (≈ 0,1 ms de calcul par image), qui deviennent des piétons animés en approchant et inversement, sans apparition visible.

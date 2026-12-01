@@ -50,3 +50,7 @@ Au démarrage, seuls les chunks proches sont téléchargés (≈ 40 × 12 Ko), p
 ## Foule (0.5.1)
 - Passants lointains : InstancedMesh par modèle et par pose (10 modèles × 6 poses = 60 appels de dessin au plus), sans ombres ; mise à jour ≈ 0,1 ms par image (mesure en navigateur sans GPU, 750 agents).
 - Coût géométrique : ≈ 6 000 triangles par passant, soit ≈ 0,8 million de triangles pour la foule visible en qualité « élevé » (≈ 0,25 million en « faible »). Si une machine peine, baisser la qualité réduit directement la foule. Non mesuré sur carte graphique réelle.
+
+## Foule (0.5.2)
+- Niveaux de détail : 6 206 triangles à moins de 55 m, 1 110 jusqu'à 130 m, 434 au-delà (même réduction appliquée à toutes les poses).
+- Mesure (« moyen », midi, navigateur sans GPU) : 1 800 agents, mise à jour de la foule ≈ 2 à 3 ms par image, piétons animés ≈ 1,5 à 2,3 ms ; 0,2 à 1,3 million de triangles dessinés pour la foule selon la vue. Non mesuré sur carte graphique réelle : si le jeu rame, la qualité « faible » divise la foule par deux.

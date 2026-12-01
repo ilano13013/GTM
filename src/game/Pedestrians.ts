@@ -85,6 +85,8 @@ export class Pedestrians implements GameSystem {
   talkHook: ((p: Ped) => string | null) | null = null;
   /** foule lointaine : reçoit les piétons qui s'éloignent */
   toCrowd: ((p: Ped) => void) | null = null;
+  /** largeur libre [gauche, droite] d'une voie piétonne (fournie par la foule) */
+  freeWidth: ((e: Edge) => [number, number]) | null = null;
 
   /** Facteur d'affluence : heure, météo (partagé avec la foule lointaine). */
   densityFactor(): number {
@@ -100,7 +102,22 @@ export class Pedestrians implements GameSystem {
   }
 
   /** Place disponible pour un piéton animé de plus (conversion depuis la foule). */
-  canAdopt(): boolean { return this.creating < 3 && this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0) < this.targetCount() + 6; }
+  canAdopt(): boolean {
+    if (this.creating >= 3) return false;
+    if (this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0) < this.targetCount() + 6) return true;
+    // quota atteint : le piéton ordinaire le plus éloigné retourne dans la foule pour laisser la place à un plus proche
+    const cam = this.game.camera.position;
+    let far: Ped | null = null, fd = 45;
+    for (const p of this.peds) {
+      if (p.mood !== 'walk' || p.keep || p.resident || p.dest) continue;
+      const d = p.pos.distanceTo(cam);
+      if (d > fd) { fd = d; far = p; }
+    }
+    if (!far || !this.toCrowd) return false;
+    this.toCrowd(far);
+    this.remove(far);
+    return true;
+  }
 
   /** Piéton animé créé exactement là où marchait un agent de la foule. */
   async spawnWalker(model: CharacterModel, edge: Edge, s: number, dir: 1 | -1, side: 1 | -1): Promise<void> {
@@ -164,7 +181,13 @@ export class Pedestrians implements GameSystem {
     const dx = tmp.dx * p.dir, dz = tmp.dz * p.dir;
     p.lane ??= (Math.random() - 0.5) * 1.2; // chacun sa trajectoire sur le trottoir
     const wide = p.edge.flags & EdgeFlag.Car && p.edge.width >= 4.5;
-    const off = this.offset(p.edge, p.side * p.dir) + (wide ? p.side * p.dir * p.lane * 0.6 : p.lane * 0.4);
+    let off = this.offset(p.edge, p.side * p.dir) + (wide ? p.side * p.dir * p.lane * 0.6 : 0);
+    if (!(p.edge.flags & EdgeFlag.Car)) {
+      // voie piétonne : réparti sur la largeur libre (quais, places)
+      const fw = this.freeWidth?.(p.edge) ?? [0.5, 0.5];
+      const u = p.lane / 0.6;
+      off = (u >= 0 ? u * fw[0] : u * fw[1]) * p.dir;
+    }
     const x = tmp.x - dz * off, z = tmp.z + dx * off;
     const sidewalk = p.edge.flags & EdgeFlag.Car && p.edge.width >= 4.5 ? 0.16 : 0;
     p.pos.set(x, this.game.world.heights.height(x, z) + sidewalk, z);
@@ -206,7 +229,8 @@ export class Pedestrians implements GameSystem {
     const cam = game.camera.position;
     // apparition progressive (une création à la fois : pas d'à-coups)
     const walkers = this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0);
-    if (walkers + this.creating < this.targetCount() && this.creating < 2) {
+    // avec la foule lointaine, les piétons animés naissent de la foule qui s'approche : apparitions propres réservées aux lieux animés
+    if (walkers + this.creating < this.targetCount() && this.creating < 2 && !this.toCrowd) {
       for (let k = 0; k < 8; k++) {
         // tirage local autour du joueur (la ville entière compte des dizaines de milliers d'arcs)
         const pedOk = (ed: Edge) => !!(ed.flags & EdgeFlag.Ped) && !(ed.flags & EdgeFlag.Tunnel) && ed.length > 6;
@@ -234,7 +258,7 @@ export class Pedestrians implements GameSystem {
       const dist = p.pos.distanceTo(focus);
       if (dist > 190 && p.mood !== 'flee' && !p.keep) { this.remove(p); continue; }
       // piéton ordinaire qui s'éloigne : rendu à la foule lointaine (pas de disparition visible)
-      if (this.toCrowd && p.mood === 'walk' && !p.keep && !p.resident && !p.dest && p.pos.distanceTo(game.camera.position) > 75) { this.toCrowd(p); this.remove(p); continue; }
+      if (this.toCrowd && p.mood === 'walk' && !p.keep && !p.resident && !p.dest && p.pos.distanceTo(game.camera.position) > 58) { this.toCrowd(p); this.remove(p); continue; }
       // niveau de détail de l'animation
       const cd = p.pos.distanceTo(cam);
       p.char.lodSkip = cd > 80 ? 3 : cd > 40 ? 1 : 0;

@@ -64,7 +64,7 @@ Légende : ✅ fonctionnel et vérifié · 🟡 partiel (limites indiquées) · 
 | Apparition hors champ | ✅ | |
 | Embouteillages | 🟡 | émergent de la densité ; pas d'événement scripté |
 | Piétons : trottoirs, traversées, pauses, discussions | ✅ | |
-| Densité de population | ✅ | jusqu'à 24/40/56/75 piétons animés (qualité faible → ultra) + une foule lointaine de 220/450/750/1 100 passants (vrais modèles figés en 6 poses de marche, dessinés par instances) qui deviennent des piétons animés en approchant ; affluence selon l'heure, le jour et la météo, artères privilégiées |
+| Densité de population | ✅ | qualité faible → ultra : 40/70/100/130 piétons animés autour du joueur + foule de 900/1 800/3 000/4 500 passants (vrais modèles figés en 6 poses de marche et 1 pose arrêtée, 3 niveaux de détail : 6 206 / 1 110 / 434 triangles), en petits groupes, parfois arrêtés à discuter, répartis sur toute la largeur des quais et places ; conversion en piétons animés à l'approche ; affluence selon l'heure, le jour et la météo |
 | Réactions : véhicules, crimes, coups, météo | ✅ | fuite, esquive, riposte (12 %), moins nombreux sous la pluie |
 | Routines quotidiennes (travail, courses, plage) | ✅ | terrasses de 9 vraies places, plages selon saison et météo, chantiers en semaine, trajets vers le métro et les commerces |
 | Habitants à emploi du temps individuel | ✅ | 5 résidents fictifs par cellule de 300 m, générés de façon déterministe (nom, métier, domicile, travail, loisirs) ; on les retrouve aux mêmes endroits aux mêmes heures chaque jour ; mémoire sauvegardée (rencontre, blessure → convalescence, décès) ; dialogues personnalisés ; habitants rencontrés dans le GPS |

@@ -236,9 +236,10 @@ export class Character {
 
   /** Précalcule n poses du cycle de marche en géométries statiques (couleurs des matériaux en couleurs de sommets),
    *  pour la foule lointaine dessinée par instances. Le personnage doit être à l'origine, sans rotation. */
-  bakeWalk(n: number): { frames: THREE.BufferGeometry[]; duration: number } {
-    const walk = this.loco[1];
-    for (const a of this.loco) a.setEffectiveWeight(0);
+  bakeWalk(n: number, action?: string): { frames: THREE.BufferGeometry[]; duration: number } {
+    const walk = (action ? this.actions.get(action) : null) ?? this.loco[1];
+    for (const a of this.actions.values()) a.setEffectiveWeight(0);
+    walk.play();
     walk.setEffectiveWeight(1);
     const dur = walk.getClip().duration || 1;
     const frames: THREE.BufferGeometry[] = [];
