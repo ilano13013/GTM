@@ -179,8 +179,10 @@ export class Traffic implements GameSystem {
     const target = this.targetCount();
     let tries = 0;
     while (this.cars.filter((c) => !c.police).length < target && tries++ < 6) {
-      const e = this.carEdges[Math.floor(Math.random() * this.carEdges.length)];
-      const s = Math.random() * e.length;
+      // tirage local (la ville entière compte des dizaines de milliers d'arcs)
+      const n = game.world.graph.randomEdgeNear(focus.x, focus.z, 90, 300, (ed) => !!(ed.flags & EdgeFlag.Car) && !(ed.flags & EdgeFlag.Tunnel) && ed.length > 10, 3);
+      if (!n) continue;
+      const e = n.edge, s = n.s;
       game.world.graph.sample(e, s, tmp);
       const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);
       if (d < 90 || d > 300) continue;

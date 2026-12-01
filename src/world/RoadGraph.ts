@@ -127,6 +127,19 @@ export class RoadGraph {
     return best;
   }
 
+  /** Arc tiré au hasard dans une couronne [rMin, rMax] autour d'un point (apparitions locales, quelle que soit
+   *  la taille de la ville). Les arcs longs et larges sont favorisés naturellement par le tirage spatial. */
+  randomEdgeNear(x: number, z: number, rMin: number, rMax: number, filter?: (e: Edge) => boolean, tries = 6): { edge: Edge; s: number; px: number; pz: number } | null {
+    for (let k = 0; k < tries; k++) {
+      const a = Math.random() * Math.PI * 2, r = rMin + Math.random() * (rMax - rMin);
+      const n = this.nearestEdge(x + Math.cos(a) * r, z + Math.sin(a) * r, filter, 40);
+      if (!n) continue;
+      const d = Math.hypot(n.px - x, n.pz - z);
+      if (d >= rMin * 0.85 && d <= rMax * 1.1) return { edge: n.edge, s: n.s, px: n.px, pz: n.pz };
+    }
+    return null;
+  }
+
   /** Nom de la rue la plus proche (affichage HUD). */
   streetAt(x: number, z: number): string {
     const n = this.nearestEdge(x, z, (e) => e.name >= 0 && !(e.flags & EdgeFlag.Tunnel), 60);

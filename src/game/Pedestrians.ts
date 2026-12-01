@@ -38,6 +38,8 @@ export interface Ped {
   resident?: import('./Residents').Resident;
   /** arrivé à destination (entré dans un bâtiment) */
   arrived?: boolean;
+  /** décalage latéral propre au piéton */
+  lane?: number;
   /** adversaire de mission : mis K.O. au lieu d'être tué */
   nonLethal?: boolean;
   /** personnage de mission : jamais retiré automatiquement */
@@ -81,6 +83,42 @@ export class Pedestrians implements GameSystem {
   /** habitants persistants : blessure / décès, répliques personnalisées */
   onHit: ((p: Ped, killed: boolean) => void) | null = null;
   talkHook: ((p: Ped) => string | null) | null = null;
+  /** foule lointaine : reçoit les piétons qui s'éloignent */
+  toCrowd: ((p: Ped) => void) | null = null;
+
+  /** Facteur d'affluence : heure, météo (partagé avec la foule lointaine). */
+  densityFactor(): number {
+    const h = this.game.clock.hours;
+    const weekend = this.game.clock.dayOfWeek === 0 || this.game.clock.dayOfWeek === 6;
+    let f = h < 5 ? 0.18 : h < 7 ? 0.35 : h < 9 ? 0.85 : h < 12 ? 0.9 : h < 14 ? 1 : h < 19 ? 1 : h < 22 ? 0.85 : 0.45;
+    if (weekend && h > 10 && h < 24) f *= 1.15;
+    const w = this.game.env.weather;
+    if (w === 'pluie' || w === 'orage') f *= 0.45;
+    if (w === 'canicule' && h > 12 && h < 17) f *= 0.65;
+    if (w === 'mistral') f *= 0.85;
+    return f;
+  }
+
+  /** Place disponible pour un piéton animé de plus (conversion depuis la foule). */
+  canAdopt(): boolean { return this.creating < 3 && this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0) < this.targetCount() + 6; }
+
+  /** Piéton animé créé exactement là où marchait un agent de la foule. */
+  async spawnWalker(model: CharacterModel, edge: Edge, s: number, dir: 1 | -1, side: 1 | -1): Promise<void> {
+    this.creating++;
+    try {
+      const char = await Character.create(model, model.includes('suit') || model.includes('formal')); // même modèle que l'agent de foule
+      char.ikEnabled = false;
+      char.groundAt = null;
+      const ped: Ped = {
+        char, model, edge, s, dir, side, speed: 1.15 + Math.random() * 0.45, mood: 'walk', timer: 8 + Math.random() * 20, pos: new THREE.Vector3(), heading: 0,
+        health: 60, fleeFrom: new THREE.Vector3(), talkLine: 0, aggressive: Math.random() < 0.12, attackCd: 0,
+      };
+      this.game.scene.add(char.root);
+      this.place(ped);
+      ped.heading = Math.atan2(tmp.dx * dir, tmp.dz * dir);
+      this.peds.push(ped);
+    } finally { this.creating--; }
+  }
 
   constructor(private game: Game) {
     this.pedEdges = game.world.graph.edges.filter((e) => e.flags & EdgeFlag.Ped && !(e.flags & EdgeFlag.Tunnel) && e.length > 8);
@@ -88,11 +126,7 @@ export class Pedestrians implements GameSystem {
   }
 
   private targetCount(): number {
-    const h = this.game.clock.hours;
-    let f = h < 6 ? 0.15 : h < 8 ? 0.5 : h < 12 ? 0.9 : h < 14 ? 1 : h < 19 ? 1 : h < 22 ? 0.75 : 0.35;
-    const w = this.game.env.weather;
-    if (w === 'pluie' || w === 'orage') f *= 0.4;
-    if (w === 'canicule' && h > 12 && h < 17) f *= 0.6;
+    const f = this.densityFactor();
     const busy = this.hotspots.some((h) => Math.hypot(h.x - this.game.focus.x, h.z - this.game.focus.z) < 300) ? 1.4 : 1;
     return Math.round(this.game.settings.preset.peds * f * this.density * busy);
   }
@@ -128,7 +162,9 @@ export class Pedestrians implements GameSystem {
     const g = this.game.world.graph;
     g.sample(p.edge, p.s, tmp);
     const dx = tmp.dx * p.dir, dz = tmp.dz * p.dir;
-    const off = this.offset(p.edge, p.side * p.dir);
+    p.lane ??= (Math.random() - 0.5) * 1.2; // chacun sa trajectoire sur le trottoir
+    const wide = p.edge.flags & EdgeFlag.Car && p.edge.width >= 4.5;
+    const off = this.offset(p.edge, p.side * p.dir) + (wide ? p.side * p.dir * p.lane * 0.6 : p.lane * 0.4);
     const x = tmp.x - dz * off, z = tmp.z + dx * off;
     const sidewalk = p.edge.flags & EdgeFlag.Car && p.edge.width >= 4.5 ? 0.16 : 0;
     p.pos.set(x, this.game.world.heights.height(x, z) + sidewalk, z);
@@ -170,18 +206,22 @@ export class Pedestrians implements GameSystem {
     const cam = game.camera.position;
     // apparition progressive (une création à la fois : pas d'à-coups)
     const walkers = this.peds.reduce((n, p) => n + (p.mood === 'sit' || p.work ? 0 : 1), 0);
-    if (walkers + this.creating < this.targetCount() && this.creating === 0) {
+    if (walkers + this.creating < this.targetCount() && this.creating < 2) {
       for (let k = 0; k < 8; k++) {
-        let e = this.pedEdges[Math.floor(Math.random() * this.pedEdges.length)];
+        // tirage local autour du joueur (la ville entière compte des dizaines de milliers d'arcs)
+        const pedOk = (ed: Edge) => !!(ed.flags & EdgeFlag.Ped) && !(ed.flags & EdgeFlag.Tunnel) && ed.length > 6;
+        let pick = game.world.graph.randomEdgeNear(focus.x, focus.z, 30, 140, pedOk, 2);
         const hs = this.hotspots.find((h) => Math.random() < h.w && Math.hypot(h.x - focus.x, h.z - focus.z) < 260);
         if (hs) {
-          const n = game.world.graph.nearestEdge(hs.x + (Math.random() - 0.5) * hs.r * 2, hs.z + (Math.random() - 0.5) * hs.r * 2, (ed) => !!(ed.flags & EdgeFlag.Ped), 80);
-          if (n) e = n.edge;
+          const n = game.world.graph.nearestEdge(hs.x + (Math.random() - 0.5) * hs.r * 2, hs.z + (Math.random() - 0.5) * hs.r * 2, pedOk, 80);
+          if (n) pick = { edge: n.edge, s: n.s, px: n.px, pz: n.pz };
         }
-        const s = Math.random() * e.length;
+        if (!pick) continue;
+        const e = pick.edge;
+        const s = pick.s;
         game.world.graph.sample(e, s, tmp);
         const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);
-        if (d < 35 || d > 150) continue;
+        if (d < 30 || d > 150) continue;
         const r = Math.random();
         void this.create(e, s, r < 0.12 ? 'talk' : r < 0.2 ? 'idle' : 'walk');
         break;
@@ -193,6 +233,8 @@ export class Pedestrians implements GameSystem {
     for (const p of [...this.peds]) {
       const dist = p.pos.distanceTo(focus);
       if (dist > 190 && p.mood !== 'flee' && !p.keep) { this.remove(p); continue; }
+      // piéton ordinaire qui s'éloigne : rendu à la foule lointaine (pas de disparition visible)
+      if (this.toCrowd && p.mood === 'walk' && !p.keep && !p.resident && !p.dest && p.pos.distanceTo(game.camera.position) > 75) { this.toCrowd(p); this.remove(p); continue; }
       // niveau de détail de l'animation
       const cd = p.pos.distanceTo(cam);
       p.char.lodSkip = cd > 80 ? 3 : cd > 40 ? 1 : 0;

@@ -46,3 +46,7 @@ Au démarrage, seuls les chunks proches sont téléchargés (≈ 40 × 12 Ko), p
 - Personnages : fusionner les 4 maillages de chaque modèle en un seul.
 - Textures KTX2 (Basis) et Draco/meshopt pour les géométries des chunks (format binaire au lieu de JSON).
 - Occlusion culling par quartier (rues encaissées du Panier).
+
+## Foule (0.5.1)
+- Passants lointains : InstancedMesh par modèle et par pose (10 modèles × 6 poses = 60 appels de dessin au plus), sans ombres ; mise à jour ≈ 0,1 ms par image (mesure en navigateur sans GPU, 750 agents).
+- Coût géométrique : ≈ 6 000 triangles par passant, soit ≈ 0,8 million de triangles pour la foule visible en qualité « élevé » (≈ 0,25 million en « faible »). Si une machine peine, baisser la qualité réduit directement la foule. Non mesuré sur carte graphique réelle.

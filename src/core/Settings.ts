@@ -12,15 +12,16 @@ export interface QualityPreset {
   bloom: boolean;
   antialias: boolean;
   traffic: number; // nombre max de véhicules IA
-  peds: number; // nombre max de piétons
+  peds: number; // nombre max de piétons animés (proches)
+  crowd: number; // foule lointaine (instances, poses précalculées)
   lampLights: number; // lumières dynamiques des lampadaires
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  faible: { pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, viewDistance: 500, detailDistance: 160, ao: false, bloom: false, antialias: false, traffic: 14, peds: 14, lampLights: 0 },
-  moyen: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, viewDistance: 750, detailDistance: 240, ao: false, bloom: true, antialias: true, traffic: 24, peds: 26, lampLights: 4 },
-  eleve: { pixelRatio: 1, shadows: true, shadowMapSize: 2048, viewDistance: 1000, detailDistance: 320, ao: true, bloom: true, antialias: true, traffic: 34, peds: 38, lampLights: 8 },
-  ultra: { pixelRatio: 1.5, shadows: true, shadowMapSize: 4096, viewDistance: 1400, detailDistance: 420, ao: true, bloom: true, antialias: true, traffic: 44, peds: 50, lampLights: 12 },
+  faible: { pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, viewDistance: 500, detailDistance: 160, ao: false, bloom: false, antialias: false, traffic: 22, peds: 24, crowd: 220, lampLights: 0 },
+  moyen: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, viewDistance: 750, detailDistance: 240, ao: false, bloom: true, antialias: true, traffic: 34, peds: 40, crowd: 450, lampLights: 4 },
+  eleve: { pixelRatio: 1, shadows: true, shadowMapSize: 2048, viewDistance: 1000, detailDistance: 320, ao: true, bloom: true, antialias: true, traffic: 46, peds: 56, crowd: 750, lampLights: 8 },
+  ultra: { pixelRatio: 1.5, shadows: true, shadowMapSize: 4096, viewDistance: 1400, detailDistance: 420, ao: true, bloom: true, antialias: true, traffic: 60, peds: 75, crowd: 1100, lampLights: 12 },
 };
 
 export interface SettingsData {

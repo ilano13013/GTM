@@ -5,6 +5,7 @@ import type { Ragdoll } from './Ragdoll';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Assets, CHARACTER_MODELS, type CharacterModel } from '../assets/Assets';
 import { inPlace, retargetClips } from '../assets/Retarget';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const ANIMS = ['Idle_Loop', 'Walk_Loop', 'Walk_Formal_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land',
   'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop', 'Sitting_Idle_Loop', 'Sitting_Talking_Loop',
@@ -231,6 +232,54 @@ export class Character {
   private baseModelY(): number {
     if (this.baseY === null) this.baseY = this.model.position.y;
     return this.baseY;
+  }
+
+  /** Précalcule n poses du cycle de marche en géométries statiques (couleurs des matériaux en couleurs de sommets),
+   *  pour la foule lointaine dessinée par instances. Le personnage doit être à l'origine, sans rotation. */
+  bakeWalk(n: number): { frames: THREE.BufferGeometry[]; duration: number } {
+    const walk = this.loco[1];
+    for (const a of this.loco) a.setEffectiveWeight(0);
+    walk.setEffectiveWeight(1);
+    const dur = walk.getClip().duration || 1;
+    const frames: THREE.BufferGeometry[] = [];
+    this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0);
+    for (let k = 0; k < n; k++) {
+      this.mixer.setTime((k / n) * dur);
+      this.root.updateMatrixWorld(true);
+      const parts: THREE.BufferGeometry[] = [];
+      const v = new THREE.Vector3();
+      this.model.traverse((o) => {
+        const m = o as THREE.SkinnedMesh;
+        if (!m.isMesh) return;
+        const src = m.geometry, pos = src.attributes.position, cnt = pos.count;
+        const P = new Float32Array(cnt * 3), C = new Float32Array(cnt * 3);
+        const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[];
+        const base = mats[0]?.color ?? new THREE.Color(0.5, 0.5, 0.5);
+        for (let i = 0; i < cnt; i++) {
+          v.fromBufferAttribute(pos, i);
+          if (m.isSkinnedMesh) m.applyBoneTransform(i, v);
+          v.applyMatrix4(m.matrixWorld);
+          P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+          C[i * 3] = base.r; C[i * 3 + 1] = base.g; C[i * 3 + 2] = base.b;
+        }
+        if (src.index && src.groups.length > 1) for (const gr of src.groups) {
+          const c = mats[gr.materialIndex ?? 0]?.color;
+          if (!c) continue;
+          for (let j = gr.start; j < gr.start + gr.count; j++) { const id = src.index.getX(j); C[id * 3] = c.r; C[id * 3 + 1] = c.g; C[id * 3 + 2] = c.b; }
+        }
+        const gg = new THREE.BufferGeometry();
+        gg.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        gg.setAttribute('color', new THREE.BufferAttribute(C, 3));
+        if (src.index) gg.setIndex(src.index.clone());
+        parts.push(gg);
+      });
+      const merged = mergeGeometries(parts, false)!;
+      merged.computeVertexNormals();
+      merged.computeBoundingSphere();
+      frames.push(merged);
+    }
+    this.mixer.setTime(0);
+    return { frames, duration: dur };
   }
 
   showHead(v: boolean): void { for (const h of this.headMeshes) h.visible = v; }

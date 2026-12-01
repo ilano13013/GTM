@@ -16,6 +16,7 @@ import { Routines } from './Routines';
 import { Activities } from './Activities';
 import { Football } from './Football';
 import { Residents } from './Residents';
+import { Crowd } from './Crowd';
 import { MetroRide } from './MetroRide';
 import { emptySave } from './GameState';
 import { AudioSystem } from '../audio/AudioSystem';
@@ -48,6 +49,7 @@ export class Session {
   activities!: Activities;
   football!: Football;
   residents!: Residents;
+  crowd!: Crowd;
   metro!: MetroRide;
   mode: 'histoire' | 'libre' = 'libre';
   private paused = false;
@@ -72,6 +74,7 @@ export class Session {
     this.traffic = new Traffic(g);
     this.peds = new Pedestrians(g);
     this.police = new Police(g, this.traffic, this.peds);
+    this.crowd = new Crowd(g, this.peds);
     (g as unknown as { police: Police }).police = this.police;
     this.ps = new PlayerSystem(g, this.traffic, this.peds);
     this.transit = new Transit(g, this.ps);
@@ -328,6 +331,7 @@ export class Session {
     this.activities?.update(dt);
     this.football?.update(dt);
     this.residents?.update(dt);
+    this.crowd?.update(dt);
     if (g.input.wasPressed('medkit')) this.shops?.useMedkit();
   }
   private radioAuto = false;

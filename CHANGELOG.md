@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.5.1 — 1er décembre 2026 — Une ville vivante
+- Correctif majeur : depuis l'extension à toute la commune (0.3.0), piétons et voitures étaient tirés au hasard parmi les dizaines de milliers de rues de la ville et presque jamais près du joueur (mesure : 9 piétons et 12 voitures à midi au Vieux-Port en qualité « élevé »). Ils apparaissent désormais dans une couronne autour du joueur.
+- Foule lointaine : 220 à 1 100 passants selon la qualité, vrais modèles de personnages figés en 6 poses de marche et dessinés par instances (≈ 0,1 ms de calcul par image), qui deviennent des piétons animés en approchant et inversement, sans apparition visible.
+- Quotas relevés : 24 à 75 piétons animés, 22 à 60 voitures ; affluence selon l'heure, le week-end et la météo ; artères (Canebière, quais, cours) privilégiées ; chacun marche sur sa propre trajectoire du trottoir.
+- Mesure après correctif (« élevé », Vieux-Port, midi) : 56 piétons animés, environ 280 passants à moins de 150 m, 36 à 46 voitures ; à 23 h, la foule tombe à environ 130 passants à moins de 150 m.
+
 ## 0.5.0 — 30 novembre 2026 — Phase 5 « Mode histoire complet »
 - Moteur de scénario déclaratif (`src/game/story/Script.ts`) : dialogues, cinématiques, trajets, poursuites, courses à pied, filatures, bagarres (adversaires mis K.O.), fuite de la police, courses, bateau, collectes, photos, passagers, activités, choix, embranchements, réputation, heure imposée, écran de fin.
 - Campagne « La Cité Phocéenne » complète : 40 missions principales en 4 actes, 2 choix (missions 22 et 32), 3 fins (« La Bonne Mère », « Le Phare Noir », « Le large »), sur des lieux réels de toute la commune.
