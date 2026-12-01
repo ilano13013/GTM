@@ -1,0 +1,20 @@
+# Configuration Netlify (hébergement statique gratuit).
+# Le jeu est entièrement statique : aucune fonction serveur, aucune variable d'environnement.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Données de la ville (chunks, tuiles, horaires) : déjà compressées en gzip et décompressées par le jeu.
+# Mise en cache d'un jour (les modèles 3D et les données ne changent qu'à une nouvelle version).
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"

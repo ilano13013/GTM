@@ -2,7 +2,7 @@
 
 ## État actuel
 
-**Le jeu n'est pas encore en ligne.** L'environnement de développement n'a ni compte Cloudflare ni droit d'administration sur le dépôt GitHub : la mise en ligne demande une action de votre part (5 minutes, gratuit). Tout le reste est prêt et vérifié : `npm run build` produit `dist/` (≈ 94 Mo, 7 160 fichiers en phase 3).
+**Le jeu n'est pas encore en ligne.** L'environnement de développement n'a de compte chez aucun hébergeur : la mise en ligne demande une action de votre part (5 minutes, gratuit) — Netlify, Cloudflare Pages ou GitHub Pages. Tout le reste est prêt et vérifié : `npm run build` produit `dist/` (≈ 94 Mo, 7 160 fichiers en phase 3).
 
 ## Vérification des quotas
 
@@ -13,7 +13,19 @@
 
 Avec la commune entière (phase 3), on reste sous la limite de 20 000 fichiers de Cloudflare Pages ; une emprise plus large demanderait de regrouper les chunks par paquets.
 
-## Option A — Cloudflare Pages (recommandé)
+## Option N — Netlify
+
+Configuration fournie : `netlify.toml` (build `npm run build`, dossier publié `dist`, Node 22, en-têtes de cache). Quotas Netlify gratuits : 7 160 fichiers et ≈ 95 Mo, aucun fichier > 3 Mo, bien sous les limites.
+
+**N1. Glisser-déposer (le plus simple, aucun outil)** : décompressez `GTM-netlify-dist.zip`, ouvrez app.netlify.com/drop et déposez le dossier `dist` obtenu (le dossier, pas l'archive). Le site est en ligne en une à deux minutes ; pour mettre à jour, redéposez un nouveau `dist` dans « Deploys » du même site.
+
+**N2. Depuis GitHub (mises à jour automatiques)** : Netlify → Add new site → Import an existing project → GitHub → dépôt `GTM`, branche `claude/gtm-marseille-game-8y09w5` (ou votre branche principale après fusion). Netlify lit `netlify.toml` : rien d'autre à régler.
+
+**N3. En ligne de commande** : `npm install`, `npm run build`, puis `npx netlify-cli deploy --prod --dir=dist` (connexion à votre compte demandée au premier lancement).
+
+Après publication, le jeu se lance à l'adresse fournie par Netlify ; le premier chargement télécharge ≈ 5 à 15 Mo selon la zone, le reste arrive au fil des déplacements.
+
+## Option A — Cloudflare Pages
 
 1. Créez un compte gratuit sur dash.cloudflare.com → Workers & Pages → Créer → Pages → « Connecter à Git ».
 2. Choisissez le dépôt `GTM`, branche de production au choix.
