@@ -178,6 +178,6 @@ export class HUD {
     }
     // sous-titres
     if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) this.subtitle.classList.add('hidden'); }
-    this.el.fps.textContent = g.settings.data.showFps ? `${Math.round(g.fps)} i/s` : '';
+    this.el.fps.textContent = g.settings.data.showFps ? `${Math.round(g.fps)} i/s · ${g.adaptive.label()}` : '';
   }
 }

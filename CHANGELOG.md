@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.5.3 — 2 décembre 2026 — Qualité automatique et mode Économie
+- Qualité « Automatique » (par défaut) : détection de la carte graphique (rendu logiciel, puce intégrée, carte dédiée) pour choisir le palier de départ et le plafond, puis ajustement continu selon les images/s mesurées : résolution de rendu d'abord (de 100 % à 50 %), palier ensuite (Ultra → Élevé → Moyen → Faible → Économie) ; remontée prudente quand la machine a de la marge.
+- Nouveau palier « Économie » pour les PC sans carte graphique dédiée : rendu direct sans post-traitement, sans ombres, relief allégé (une maille sur deux, horizon compris), distance de vue 340 m, 350 passants, 5 modèles de foule ; « Faible » passe aussi en rendu direct.
+- Correctif : le compteur d'images/s plafonnait à 20 sur les machines lentes (pas de temps limité à 50 ms) ; il mesure désormais le temps réel.
+- Mesure sans carte graphique (rendu logiciel, pire cas) : 1,7 image/s en « Moyen » contre 6,5 en automatique (Économie, 50 %) ; triangles dessinés 1,02 M → 0,55 M. Les PC à puce intégrée (Intel UHD/Iris, AMD Radeon Graphics) sont nettement plus rapides que ce rendu logiciel : non mesuré faute de matériel.
+- Réglages enregistrés réinitialisés une fois (passage de tous les joueurs en « Automatique »).
+- 53 tests.
+
 ## 0.5.2 — 1er décembre 2026 — Rues bondées
 - Foule quadruplée : 900 à 4 500 passants selon la qualité (« moyen », réglage par défaut : 1 800), concentrés près du joueur (≈ 300 à moins de 60 m, ≈ 780 à moins de 100 m à midi), en groupes de 1 à 4, parfois arrêtés à discuter ou à attendre.
 - Trois niveaux de détail par passant (6 206, 1 110 et 434 triangles, réduction meshoptimizer appliquée à toutes les poses) : ≈ 0,2 à 1,3 million de triangles pour la foule visible.

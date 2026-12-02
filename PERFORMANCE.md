@@ -54,3 +54,7 @@ Au démarrage, seuls les chunks proches sont téléchargés (≈ 40 × 12 Ko), p
 ## Foule (0.5.2)
 - Niveaux de détail : 6 206 triangles à moins de 55 m, 1 110 jusqu'à 130 m, 434 au-delà (même réduction appliquée à toutes les poses).
 - Mesure (« moyen », midi, navigateur sans GPU) : 1 800 agents, mise à jour de la foule ≈ 2 à 3 ms par image, piétons animés ≈ 1,5 à 2,3 ms ; 0,2 à 1,3 million de triangles dessinés pour la foule selon la vue. Non mesuré sur carte graphique réelle : si le jeu rame, la qualité « faible » divise la foule par deux.
+
+## Qualité automatique (0.5.3)
+- Seuils : en dessous de 28 images/s, la résolution baisse (−8 % ou −15 % si < 18 images/s) jusqu'à 50 %, puis le palier descend ; au-dessus de 52 images/s pendant 3 s, la résolution remonte (+5 %), et après 12 s à pleine résolution le palier monte d'un cran sans dépasser le plafond fixé par la carte graphique (logiciel : Économie ; puce intégrée : Moyen, Élevé pour Apple ; carte dédiée : Ultra).
+- Mesures en rendu logiciel (SwiftShader, sans GPU) : Moyen 1,7 image/s, 577 appels de dessin, 1,02 M triangles ; Automatique (Économie 50 %) 6,5 images/s, 0,55 M triangles.

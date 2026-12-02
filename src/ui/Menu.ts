@@ -1,6 +1,6 @@
 // Menus : écran de lancement, menu principal (panorama rendu en direct par le moteur), paramètres,
 // commandes, crédits et licences, pause. Identité visuelle originale.
-import type { Settings, Quality } from '../core/Settings';
+import type { Settings, QualityChoice } from '../core/Settings';
 
 export interface MenuActions {
   continueStory?: () => void;
@@ -21,6 +21,9 @@ export const CONTROLS: [string, string][] = [
 
 export class Menu {
   root: HTMLDivElement;
+  /** nom de la puce graphique détectée (affiché dans les paramètres) */
+  gpuName = '';
+
   constructor(parent: HTMLElement, private settings: Settings) {
     this.root = document.createElement('div');
     this.root.className = 'menu';
@@ -83,7 +86,7 @@ export class Menu {
   settingsPanel(back: () => void): void {
     const s = this.settings.data;
     this.root.className = 'menu panel-wrap';
-    const q: [Quality, string][] = [['faible', 'Faible'], ['moyen', 'Moyen'], ['eleve', 'Élevé'], ['ultra', 'Ultra']];
+    const q: [QualityChoice, string][] = [['auto', 'Automatique (recommandé)'], ['economie', 'Économie — PC sans carte graphique'], ['faible', 'Faible'], ['moyen', 'Moyen'], ['eleve', 'Élevé'], ['ultra', 'Ultra']];
     this.root.innerHTML = `<div class="panel"><h2>Paramètres</h2>
       <label>Qualité graphique <select data-k="quality">${q.map(([v, l]) => `<option value="${v}" ${s.quality === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Sensibilité de la souris <input type="range" min="0.2" max="3" step="0.1" data-k="mouseSensitivity" value="${s.mouseSensitivity}"></label>
@@ -94,7 +97,7 @@ export class Menu {
       <label>Sous-titres <input type="checkbox" data-k="subtitles" ${s.subtitles ? 'checked' : ''}></label>
       <label>Afficher les images/s <input type="checkbox" data-k="showFps" ${s.showFps ? 'checked' : ''}></label>
       <label>Vitesse du temps (minutes de jeu / seconde) <input type="range" min="0.1" max="4" step="0.1" data-k="timeScale" value="${s.timeScale}"></label>
-      <p class="note">Les performances (images/s) dépendent de votre carte graphique ; le compteur permet de les mesurer.</p>
+      <p class="note">« Automatique » détecte votre carte graphique puis ajuste en continu la résolution et le niveau de détail pour rester fluide (objectif : au moins 30 images/s). « Économie » convient aux PC sans carte graphique dédiée (puce Intel, AMD intégrée).${this.gpuName ? ` Carte détectée : ${this.gpuName}.` : ''}</p>
       <button class="back">Retour</button></div>`;
     this.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]').forEach((el) => el.addEventListener('change', () => {
       const k = el.dataset.k as keyof typeof s;

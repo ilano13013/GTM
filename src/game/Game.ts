@@ -8,7 +8,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Input } from '../core/Input';
-import { Settings } from '../core/Settings';
+import { Settings, detectGpu, autoStart, type GpuInfo } from '../core/Settings';
+import { AdaptiveQuality } from '../core/AdaptiveQuality';
 import { GameClock } from '../core/GameClock';
 import { bus } from '../core/EventBus';
 import { WorldData } from '../world/WorldData';
@@ -85,6 +86,8 @@ export class Game {
   time = 0;
   private last = 0;
   fps = 60;
+  /** durée réelle de la dernière image (s), sans plafond */
+  rawDt = 0;
   private fpsAcc = 0;
   private fpsN = 0;
   mode: 'histoire' | 'libre' = 'libre';
@@ -99,6 +102,10 @@ export class Game {
   overrideRender: ((dt: number) => void) | null = null;
   /** objets rendus mais non simulés (menu) */
   menuCamera: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+
+  /** puce graphique détectée et qualité automatique (résolution dynamique + paliers) */
+  gpu: GpuInfo = { name: '', kind: 'inconnu' };
+  adaptive!: AdaptiveQuality;
 
   constructor(public canvas: HTMLCanvasElement, zone = 'marseille') {
     const preset = this.settings.preset;
@@ -115,6 +122,19 @@ export class Game {
     this.world = new WorldData(zone);
     window.addEventListener('resize', () => this.resize());
     this.clock.scale = this.settings.data.timeScale;
+    // détection de la carte graphique : palier de départ et plafond de la qualité automatique
+    this.gpu = detectGpu(this.renderer);
+    const a = autoStart(this.gpu);
+    this.settings.autoTier = a.start;
+    this.settings.autoCap = a.cap;
+    this.settings.renderScale = a.start === 'economie' ? 0.85 : 1;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.settings.preset.pixelRatio);
+    this.renderer.shadowMap.enabled = this.settings.preset.shadows;
+    this.adaptive = new AdaptiveQuality(this.settings, () => {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.settings.preset.pixelRatio);
+      this.resize();
+    }, () => this.applySettings());
+    this.adaptive.onTierChange = (t) => this.emitNotify(t, 'info');
   }
 
   resize(): void {
@@ -147,7 +167,7 @@ export class Game {
     progress(0.62, 'Post-traitement…');
     this.setupPost();
     this.applySettings();
-    this.settings.onChange(() => this.applySettings());
+    this.settings.onChange(() => { this.applySettings(); this.adaptive.reset(); });
     this.player = new Player(this.phys);
     this.rig = new CameraRig(this.camera, this.phys);
   }
@@ -182,6 +202,9 @@ export class Game {
     this.chunks.viewDistance = p.viewDistance;
     this.chunks.detailDistance = p.detailDistance;
     this.chunks.shadows = p.shadows;
+    const low = this.settings.tier === 'economie';
+    this.chunks.setLowTerrain(low);
+    this.env.setLowDetail(low);
     this.camera.far = p.viewDistance * 4 + 2000;
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((mt) => (mt.needsUpdate = true)); });
     if (this.gtao) this.gtao.enabled = p.ao;
@@ -252,7 +275,8 @@ export class Game {
       if (!this.running) return;
       requestAnimationFrame(loop);
       const now = performance.now();
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.rawDt = (now - this.last) / 1000; // temps réel écoulé (mesure des images/s)
+      const dt = Math.min(0.05, this.rawDt);
       this.last = now;
       if (this.headless) return; // tests : la simulation avance par simulate(), sans rendu
       this.frame(dt);
@@ -292,7 +316,7 @@ export class Game {
 
   private frame(dt: number): void {
     this.input.poll();
-    this.fpsAcc += dt; this.fpsN++;
+    this.fpsAcc += this.rawDt || dt; this.fpsN++; // temps réel, non plafonné : sinon une machine lente afficherait 20 i/s
     if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
     const simDt = this.paused ? 0 : dt;
     this.time += simDt;
@@ -330,11 +354,14 @@ export class Game {
     this.bloom.strength = 0.22 + this.env.night * 0.18;
     this.grading.uniforms.uWarm.value = 0.3 + this.env.heat * 0.6 - this.env.night * 0.4;
     const t1 = performance.now();
-    if (this.overrideRender) this.overrideRender(dt); else this.composer.render(dt);
+    if (this.overrideRender) this.overrideRender(dt);
+    else if (this.settings.preset.post) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.camera); // rendu direct : pas de passes plein écran (machines modestes)
     const t2 = performance.now();
     this.perf.sim = this.perf.sim * 0.9 + (t1 - t0) * 0.1;
     this.perf.render = this.perf.render * 0.9 + (t2 - t1) * 0.1;
     this.perf.frames++;
+    this.adaptive.update(Math.min(this.rawDt || dt, 0.45), !this.paused && !!this.player?.body && !this.menuCamera && !this.overrideRender && document.visibilityState === 'visible');
     this.input.endFrame();
   }
 

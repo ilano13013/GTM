@@ -90,7 +90,8 @@ export class Crowd {
   private async init(): Promise<void> {
     const total = this.game.settings.preset.crowd;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-    for (const key of MODELS) {
+    // nombre de modèles selon la qualité (le précalcul est coûteux sur une petite machine)
+    for (const key of MODELS.slice(0, Math.max(3, this.game.settings.preset.crowdModels))) {
       try {
         const ch = await Character.create(key);
         const walk = ch.bakeWalk(FRAMES);

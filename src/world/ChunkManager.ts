@@ -43,6 +43,15 @@ export class ChunkManager {
   detailDistance = 320;
   physicsDistance = 230;
   shadows = true;
+  /** relief allégé partout (qualité Économie) */
+  lowTerrain = false;
+  private terrains = new Set<THREE.Mesh>();
+
+  /** Change le niveau de détail du relief de tous les morceaux chargés. */
+  setLowTerrain(v: boolean): void {
+    this.lowTerrain = v;
+    for (const t of this.terrains) { if (!t.parent) { this.terrains.delete(t); continue; } t.geometry.setIndex(v ? t.userData.low : t.userData.full); }
+  }
   private maxConcurrent = 3;
 
   constructor(private world: WorldData, private mats: WorldMaterials, private props: PropSystem) {
@@ -117,7 +126,21 @@ export class ChunkManager {
       group.add(m);
       return m;
     };
-    mk(geo.terrain, this.mats.terrain, false, true);
+    const terr = mk(geo.terrain, this.mats.terrain, false, true);
+    if (terr) {
+      // relief allégé (une maille sur deux) : qualité Économie et morceaux éloignés
+      const full = terr.geometry.index!;
+      const N = Math.round(Math.sqrt(geo.terrain.position.length / 3));
+      if (N * N * 3 === geo.terrain.position.length) {
+        const low: number[] = [];
+        for (let r = 0; r < N - 2; r += 2) for (let q = 0; q < N - 2; q += 2) { const a = r * N + q, b = a + 2, d = a + 2 * N, e = d + 2; low.push(a, d, b, b, d, e); }
+        terr.userData.full = full;
+        terr.userData.low = new THREE.BufferAttribute(new Uint32Array(low), 1);
+        terr.userData.isTerrain = true;
+        this.terrains.add(terr);
+        terr.geometry.setIndex(this.lowTerrain ? terr.userData.low : full);
+      }
+    }
     mk(geo.walls, this.mats.walls, true, true);
     mk(geo.roofs, this.mats.roofs, true, true);
     mk(geo.quays, this.mats.quays, false, true);
@@ -133,7 +156,7 @@ export class ChunkManager {
 
   private unload(c: LoadedChunk): void {
     this.root.remove(c.group);
-    c.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+    c.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.terrains.delete(o as THREE.Mesh); (o as THREE.Mesh).geometry.dispose(); } });
     this.props.removeChunk(c.key);
     this.loaded.delete(c.key);
     this.onUnload?.(c);

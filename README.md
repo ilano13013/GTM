@@ -21,7 +21,7 @@ npm test             # 49 tests automatisés (géographie, graphe, GTFS, géomé
 
 Aucun compte, aucune API payante : toutes les données sont préparées à l'avance et livrées avec le jeu (`public/data/`).
 
-Paramètres d'URL utiles : `?zone=marseille` (zone de données, par défaut), `?auto=libre` ou `?auto=histoire` (démarrage direct), `?q=faible|moyen|eleve|ultra` (qualité), `?h=18` (heure de départ).
+Paramètres d'URL utiles : `?zone=marseille` (zone de données, par défaut), `?auto=libre` ou `?auto=histoire` (démarrage direct), `?q=auto|economie|faible|moyen|eleve|ultra` (qualité ; par défaut automatique, « economie » pour les PC sans carte graphique), `?h=18` (heure de départ).
 
 ## Ce qui est réellement jouable
 

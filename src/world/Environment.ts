@@ -31,6 +31,9 @@ export class Environment {
   fog = new THREE.FogExp2(0xc9d8e6, 0.00022);
   water: THREE.Mesh;
   horizon: THREE.Mesh;
+  private horizonIdx: THREE.BufferAttribute[] = [];
+  /** Relief d'horizon allégé (qualité Économie). */
+  setLowDetail(v: boolean): void { if (this.horizonIdx.length) this.horizon.geometry.setIndex(this.horizonIdx[v ? 1 : 0]); }
   stars: THREE.Points;
   rain: THREE.LineSegments;
   weather: Weather = 'soleil';
@@ -96,6 +99,10 @@ export class Environment {
     hg.setAttribute('aCover', new THREE.BufferAttribute(new Float32Array(w * h).map((_, k) => (pos[k * 3 + 1] < -3 ? 4 : 0)), 1));
     hg.setIndex(idx);
     hg.computeVertexNormals();
+    // version allégée (une maille sur deux) pour la qualité Économie
+    const low: number[] = [];
+    for (let r = 0; r < h - 2; r += 2) for (let q = 0; q < w - 2; q += 2) { const a = r * w + q; low.push(a, a + 2 * w, a + 2, a + 2, a + 2 * w, a + 2 * w + 2); }
+    this.horizonIdx = [hg.index!, new THREE.BufferAttribute(new Uint32Array(low), 1)];
     this.horizon = new THREE.Mesh(hg, mats.terrain);
     this.horizon.receiveShadow = true;
     scene.add(this.horizon);

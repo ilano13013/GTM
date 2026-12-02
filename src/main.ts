@@ -5,7 +5,6 @@ import { Session } from './game/Session';
 import { Menu } from './ui/Menu';
 import { SaveStore } from './core/SaveStore';
 import { lonLatToLocal } from './world/Landmarks';
-import { guessQuality } from './core/Settings';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ui = document.getElementById('ui')!;
@@ -43,9 +42,10 @@ async function boot(): Promise<void> {
   const game = new Game(canvas, params.get('zone') || 'marseille');
   (window as unknown as { gtm: Game }).gtm = game;
   const forced = params.get('q');
-  if (forced && ['faible', 'moyen', 'eleve', 'ultra'].includes(forced)) game.settings.update({ quality: forced as 'moyen' });
-  else if (!localStorage.getItem('gtm.settings.v1')) game.settings.update({ quality: guessQuality(game.renderer) });
+  // ?q=auto|economie|faible|moyen|eleve|ultra ; sinon le choix du joueur (par défaut : automatique)
+  if (forced && ['auto', 'economie', 'faible', 'moyen', 'eleve', 'ultra'].includes(forced)) game.settings.update({ quality: forced as 'moyen' });
   const menu = new Menu(ui, game.settings);
+  menu.gpuName = game.gpu.name;
   const session = new Session(game, menu, ui);
   (window as unknown as { gtmSession: Session }).gtmSession = session;
 
