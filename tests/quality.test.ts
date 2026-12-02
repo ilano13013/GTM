@@ -3,7 +3,8 @@ import { AdaptiveQuality } from '../src/core/AdaptiveQuality';
 import { autoStart, type Settings } from '../src/core/Settings';
 
 function fakeSettings(tier: 'economie' | 'faible' | 'moyen' | 'eleve' | 'ultra', cap: typeof tier) {
-  return { data: { quality: 'auto' }, autoTier: tier, autoCap: cap, renderScale: 1, get tier() { return this.autoTier; } } as unknown as Settings;
+  const o: { data: { quality: string }; autoTier: string; autoCap: string; renderScale: number; readonly tier: string } = { data: { quality: 'auto' }, autoTier: tier, autoCap: cap, renderScale: 1, get tier() { return o.autoTier; } };
+  return o as unknown as Settings;
 }
 /** Simule `seconds` secondes de jeu à `fps` images/s. */
 function run(a: AdaptiveQuality, fps: number, seconds: number) { for (let t = 0; t < seconds; t += 1 / fps) a.update(1 / fps, true); }
